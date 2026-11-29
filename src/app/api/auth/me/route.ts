@@ -17,8 +17,27 @@ export async function GET(req: NextRequest) {
     }
 
     const derivedName = user?.name || session.name || (session.email ? session.email.split("@")[0] : "Scholar");
-    const cookiePin = req.cookies.get("esz_student_pin")?.value;
-    const doorPin = user?.biometricPin || cookiePin || "849201";
+
+    // Door PIN is strictly accessible ONLY if student has an active paid booking or allotted hours
+    let hasApprovedBooking = Boolean(user && user.allottedHours && user.allottedHours > 0);
+    let activePin: string | null = null;
+
+    if (!hasApprovedBooking) {
+      try {
+        const { BookingEngine } = await import("@/lib/booking/bookingEngine");
+        const alloc = BookingEngine.getAllAllocations().find(
+          (a) => a.userId === session.email && (a.status === "active" || a.status === "walk_in")
+        );
+        if (alloc && alloc.passCode && !alloc.passCode.includes("Pending")) {
+          hasApprovedBooking = true;
+          activePin = alloc.passCode;
+        }
+      } catch (_) {}
+    }
+
+    if (hasApprovedBooking) {
+      activePin = activePin || user?.biometricPin || req.cookies.get("esz_student_pin")?.value || null;
+    }
 
     return NextResponse.json({
       authenticated: true,
@@ -31,8 +50,8 @@ export async function GET(req: NextRequest) {
         usedHours: user?.usedHours || 0,
         deskNumber: user?.deskNumber || "",
         lockerNumber: user?.lockerNumber || "",
-        biometricPin: doorPin,
-        doorPin,
+        biometricPin: activePin,
+        doorPin: activePin,
         emailVerified: user?.emailVerified ?? true,
       },
     });

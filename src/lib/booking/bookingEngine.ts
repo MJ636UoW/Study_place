@@ -458,6 +458,23 @@ export class BookingEngine {
       const seatLabel = (req as any).seatLabel || `Workstation Desk ${req.seatId}`;
       const amountRupees = ((req.totalPricePaise || 9900) / 100).toFixed(2);
 
+      // Persist the activated door PIN and desk to the student's User profile
+      try {
+        const { findUserByEmail } = await import("@/lib/hybridDb");
+        const studentUser: any = await findUserByEmail(email);
+        if (studentUser) {
+          studentUser.biometricPin = pin;
+          studentUser.doorPin = pin;
+          studentUser.deskNumber = req.seatId || "Desk-04";
+          studentUser.allottedHours = Math.max(Number(studentUser.allottedHours || 0), 48);
+          if (typeof studentUser.save === "function") {
+            await studentUser.save();
+          }
+        }
+      } catch (err) {
+        console.warn("[Admin Approval] User profile update error:", err);
+      }
+
       if (email && email.includes("@")) {
         sendBookingConfirmationEmail({
           to: email,

@@ -66,12 +66,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Dispatch welcome email with Keypad Access PIN, entry/exit guides & center details on first registration
+    // Dispatch warm welcoming email from website on first registration (strictly NO door PIN until payment is successful)
     if (isNewUser) {
       sendWelcomeAccessEmail({
         to: cleanEmail,
         name: user.name || name || "Scholar",
-        doorPin,
         siteUrl: "https://elitestudyzone.in",
       }).catch((e) => console.warn("[Google Auth] sendWelcomeAccessEmail error:", e));
     }
@@ -83,6 +82,10 @@ export async function POST(req: NextRequest) {
       role: user.role || "student",
     });
 
+    // Door PIN is strictly visible ONLY after payment is completed & verified
+    const hasPaidBooking = Boolean(user.allottedHours && user.allottedHours > 0);
+    const activeDoorPin = hasPaidBooking ? user.biometricPin : null;
+
     const res = NextResponse.json({
       success: true,
       user: {
@@ -91,8 +94,8 @@ export async function POST(req: NextRequest) {
         role: user.role,
         allottedHours: user.allottedHours,
         deskNumber: user.deskNumber,
-        biometricPin: doorPin,
-        doorPin,
+        biometricPin: activeDoorPin,
+        doorPin: activeDoorPin,
       },
     });
 
@@ -100,7 +103,11 @@ export async function POST(req: NextRequest) {
     res.cookies.set("esz_student_session", "active_google", { path: "/", maxAge: 604800, sameSite: "lax" });
     res.cookies.set("esz_student_email", encodeURIComponent(cleanEmail), { path: "/", maxAge: 604800, sameSite: "lax" });
     res.cookies.set("esz_student_name", encodeURIComponent(user.name || "Scholar"), { path: "/", maxAge: 604800, sameSite: "lax" });
-    res.cookies.set("esz_student_pin", doorPin, { path: "/", maxAge: 604800, sameSite: "lax" });
+    if (activeDoorPin) {
+      res.cookies.set("esz_student_pin", activeDoorPin, { path: "/", maxAge: 604800, sameSite: "lax" });
+    } else {
+      res.cookies.set("esz_student_pin", "", { path: "/", maxAge: 0 });
+    }
     return res;
   } catch (error: any) {
     console.error("Google Auth Error:", error);

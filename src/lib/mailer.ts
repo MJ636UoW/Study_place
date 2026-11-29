@@ -94,13 +94,12 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
 export async function sendWelcomeAccessEmail(params: {
   to: string;
   name: string;
-  doorPin: string;
+  doorPin?: string;
   siteUrl?: string;
 }) {
   const {
     to,
     name,
-    doorPin,
     siteUrl = "https://elitestudyzone.in",
   } = params;
 
@@ -117,12 +116,9 @@ export async function sendWelcomeAccessEmail(params: {
           .tagline { color: #94a3b8; font-size: 12px; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.12em; }
           .content { padding: 36px 30px; }
           .welcome-title { font-size: 22px; font-weight: 700; color: #0f172a; margin-top: 0; margin-bottom: 8px; }
-          .pin-card { background: #0f172a; color: #ffffff; padding: 26px; border-radius: 12px; margin: 24px 0; text-align: center; border: 2px solid #334155; }
-          .pin-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em; color: #94a3b8; font-weight: 700; margin: 0 0 8px 0; }
-          .pin-code { font-size: 38px; font-weight: 800; letter-spacing: 8px; color: #f59e0b; font-family: 'Courier New', Courier, monospace; margin: 6px 0; }
-          .steps-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin: 24px 0; }
-          .step-row { margin-bottom: 14px; font-size: 13px; line-height: 1.5; color: #334155; }
-          .step-badge { display: inline-block; background: #0f172a; color: #f59e0b; font-weight: bold; font-size: 11px; border-radius: 4px; padding: 2px 8px; margin-right: 8px; margin-bottom: 4px; }
+          .highlight-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 24px 0; }
+          .feature-item { margin-bottom: 12px; font-size: 13px; line-height: 1.5; color: #334155; }
+          .badge { display: inline-block; background: #0f172a; color: #f59e0b; font-weight: bold; font-size: 11px; border-radius: 4px; padding: 2px 8px; margin-right: 8px; }
           .cta-btn { display: inline-block; background-color: #0f172a; color: #ffffff !important; padding: 14px 34px; border-radius: 8px; font-size: 14px; font-weight: 700; text-decoration: none; margin: 10px 0; }
           .footer { background: #f8fafc; padding: 22px 28px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; line-height: 1.6; }
         </style>
@@ -136,38 +132,36 @@ export async function sendWelcomeAccessEmail(params: {
           <div class="content">
             <h2 class="welcome-title">Welcome to Elite Study Zone, ${name}!</h2>
             <p style="font-size: 14px; color: #475569; line-height: 1.6; margin: 0 0 20px 0;">
-              Your scholar portal account is now officially activated. Below is your 24/7 smart door access pass and center details:
+              Your scholar portal account has been activated successfully. We are excited to provide you with a peaceful, fully air-conditioned, distraction-free environment for your studies.
             </p>
 
-            <div class="pin-card">
-              <div class="pin-label">Your 6-Digit Door Keypad Access PIN</div>
-              <div class="pin-code">#${doorPin}</div>
-              <p style="margin: 8px 0 0 0; font-size: 12px; color: #cbd5e1;">Valid for all your study sessions and bookings</p>
-            </div>
-
-            <div class="steps-box">
-              <div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 12px;">🚪 How to Enter & Exit:</div>
-              <div class="step-row">
-                <span class="step-badge">ENTRY</span>
-                <strong>Exterior Digital Keypad:</strong> Type your 6-digit PIN <strong>#${doorPin}</strong> on the digital touch keypad outside the entrance door. The LED indicator turns green and the electromagnetic door lock releases automatically.
+            <div class="highlight-box">
+              <div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 12px;">🌟 Sanctuary Amenities:</div>
+              <div class="feature-item">
+                <span class="badge">SECURITY</span>
+                <strong>24/7 Smart Keypad Access:</strong> Your unique 6-digit door keypad PIN is activated and delivered to you once you choose your workstation plan and complete payment.
               </div>
-              <div class="step-row" style="margin-bottom: 0;">
-                <span class="step-badge">EXIT</span>
-                <strong>Interior Push Button:</strong> To exit the study hall, simply press the green push-to-exit button mounted on the interior wall next to the door. Zero biometric hassle or scanning needed.
+              <div class="feature-item">
+                <span class="badge">CONNECTIVITY</span>
+                <strong>High-Speed 5G Wi-Fi & Power:</strong> Dedicated universal 230V socket, USB fast charger, and high-speed fiber internet at every workstation.
+              </div>
+              <div class="feature-item" style="margin-bottom: 0;">
+                <span class="badge">ATMOSPHERE</span>
+                <strong>Ergonomic Focus:</strong> Ergonomic mesh seating, personal LED circadian desk light, and certified silent study zones (&lt; 35 dBA).
               </div>
             </div>
 
-            <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; font-size: 13px; color: #065f46;">
-              <div style="font-weight: 700; margin-bottom: 4px;">📶 High-Speed Study Wi-Fi:</div>
-              <div>Network: <strong>EliteStudy_5G</strong> &bull; Password: <strong>FocusQuiet2026</strong></div>
+            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; font-size: 13px; color: #1e40af; text-align: center;">
+              <div style="font-weight: 700; margin-bottom: 4px;">Ready to Book Your Study Station?</div>
+              <div style="color: #3b82f6;">Select your preferred desk, choose your tenure (hourly flex, day pass, weekly or monthly), and your door key PIN will be generated and sent immediately upon payment confirmation.</div>
             </div>
 
             <div style="text-align: center; margin: 28px 0;">
-              <a href="${siteUrl}/book" class="cta-btn" target="_blank">Book Your Workstation Seat &rarr;</a>
+              <a href="${siteUrl}/book" class="cta-btn" target="_blank">Select Plan & Book Workstation &rarr;</a>
             </div>
 
             <p style="font-size: 12px; color: #64748b; text-align: center; margin: 0;">
-              You can log in anytime at <a href="${siteUrl}/login" style="color: #2563eb; text-decoration: underline;">${siteUrl}/login</a> using your Google account or email.
+              You can access your account anytime at <a href="${siteUrl}/login" style="color: #2563eb; text-decoration: underline;">${siteUrl}/login</a>.
             </p>
           </div>
           <div class="footer">
@@ -183,32 +177,20 @@ export async function sendWelcomeAccessEmail(params: {
 
   return sendEmail({
     to,
-    subject: `Welcome to Elite Study Zone - Your Door Keypad PIN is #${doorPin}`,
+    subject: `Welcome to Elite Study Zone, ${name}! Your Account is Ready`,
     html,
   });
 }
+
+export const sendWelcomeEmail = sendWelcomeAccessEmail;
 
 export async function sendVerificationEmail(
   email: string,
   name: string,
   token: string,
-  siteUrl: string,
-  doorPin?: string
+  siteUrl: string
 ) {
   const confirmUrl = `${siteUrl}/api/auth/verify?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
-
-  const pinSection = doorPin
-    ? `
-      <div style="background: #0f172a; color: #f8fafc; padding: 22px; border-radius: 10px; margin: 24px 0; text-align: center; border: 1px solid #334155;">
-        <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">Your 6-Digit Door Keypad Access PIN</p>
-        <div style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #f59e0b; font-family: 'Courier New', Courier, monospace; margin: 8px 0;">#${doorPin}</div>
-        <p style="margin: 8px 0 0 0; font-size: 12px; color: #cbd5e1; line-height: 1.5;">
-          Enter this PIN followed by <strong>#</strong> on the digital keypad outside to unlock.<br>
-          To exit the study hall, press the green push-to-exit button inside.
-        </p>
-      </div>
-    `
-    : "";
 
   const html = `
     <!DOCTYPE html>
@@ -237,11 +219,9 @@ export async function sendVerificationEmail(
           </div>
           <div class="content">
             <h2>Welcome to Elite Study Zone, ${name}!</h2>
-            <p>Your scholar registration has been successfully recorded.</p>
-            
-            ${pinSection}
+            <p>Your scholar registration has been received successfully.</p>
 
-            <p>Please confirm your email address below to finalize your account and choose your workstation plan:</p>
+            <p>Please confirm your email address below to access your scholar dashboard and reserve your study workstation:</p>
             <div style="text-align: center;">
               <a href="${confirmUrl}" class="btn" target="_blank">Confirm Email & Open Dashboard &rarr;</a>
             </div>
@@ -262,7 +242,7 @@ export async function sendVerificationEmail(
 
   return sendEmail({
     to: email,
-    subject: `Welcome to Elite Study Zone - Your Access PIN is #${doorPin || "Active"}`,
+    subject: `Welcome to Elite Study Zone, ${name}! Confirm Your Scholar Email`,
     html,
   });
 }
@@ -321,15 +301,16 @@ export async function sendBookingConfirmationEmail(params: {
           </div>
           <div class="content">
             <div style="text-align: center;">
-              <span class="badge">&check; Payment Confirmed & Workstation Allocated</span>
+              <span class="badge">&check; Payment Successful &bull; Your Door Key Issued</span>
             </div>
-            <h2 style="font-size: 20px; margin: 12px 0 6px 0; color: #0f172a; text-align: center;">Workstation Confirmed, ${name}!</h2>
+            <h2 style="font-size: 20px; margin: 12px 0 6px 0; color: #0f172a; text-align: center;">Payment Confirmed & Workstation Allocated, ${name}!</h2>
             <p style="font-size: 13px; text-align: center; color: #64748b; margin-bottom: 24px;">Booking Reference: <strong>${bookingRef}</strong></p>
 
             <div class="pin-card">
-              <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">Your 24/7 Door Keypad PIN</p>
+              <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">Your 6-Digit Door Keypad PIN</p>
               <div style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #f59e0b; font-family: monospace; margin: 6px 0;">#${doorPin}</div>
-              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1;">Enter <strong>#${doorPin}</strong> on the digital keypad at the entrance door to unlock.</p>
+              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1;">Enter <strong>#${doorPin}</strong> on the digital touch keypad at the entrance door to unlock.</p>
+              <p style="margin: 4px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
             </div>
 
             <table class="details-table">
@@ -371,7 +352,7 @@ export async function sendBookingConfirmationEmail(params: {
 
   return sendEmail({
     to,
-    subject: `Booking Confirmed: ${seatLabel} (Access PIN: #${doorPin}) - Elite Study Zone`,
+    subject: `This is your door key, payment successful: ${seatLabel} (Access PIN: #${doorPin}) - Elite Study Zone`,
     html,
   });
 }

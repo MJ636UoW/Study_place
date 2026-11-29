@@ -85,11 +85,11 @@ export default function DashboardPage() {
   // Dynamic profile state
   const [profileName, setProfileName] = useState("Scholar");
   const [profileEmail, setProfileEmail] = useState("");
-  const [profilePhone, setProfilePhone] = useState("+91 98765 43210");
+  const [profilePhone, setProfilePhone] = useState("");
   const [profilePin, setProfilePin] = useState("");
   const [studyGoal, setStudyGoal] = useState("Competitive Examinations & Self-Study Research");
   const [allocatedShift, setAllocatedShift] = useState("Morning Focus Shift (08:00 — 14:00)");
-  const [allocatedHours, setAllocatedHours] = useState(48);
+  const [allocatedHours, setAllocatedHours] = useState(0);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState(false);
 
   useEffect(() => {
@@ -346,6 +346,35 @@ export default function DashboardPage() {
     };
   };
 
+  const approvedReservation = useMemo(() => {
+    return reservations.find(
+      (r) =>
+        (r.requestStatus === "approved" || r.paymentStatus === "paid") &&
+        r.passCode &&
+        !r.passCode.toLowerCase().includes("pending")
+    );
+  }, [reservations]);
+
+  const hasPendingReservation = useMemo(() => {
+    return (
+      reservations.length > 0 &&
+      (reservations[0].requestStatus === "pending_approval" ||
+        reservations[0].passCode === "Pending Admin Approval" ||
+        reservations[0].paymentStatus === "payment_hold" ||
+        reservations[0].paymentStatus === "awaiting_verification")
+    );
+  }, [reservations]);
+
+  const activeDoorPin = useMemo(() => {
+    if (approvedReservation?.passCode) {
+      return approvedReservation.passCode.replace(/^PASS-/, "");
+    }
+    if (allocatedHours > 0 && profilePin && profilePin.length >= 4) {
+      return profilePin;
+    }
+    return null;
+  }, [approvedReservation, allocatedHours, profilePin]);
+
   return (
     <div className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
       {/* Honest Configuration Notice Banner */}
@@ -398,7 +427,7 @@ export default function DashboardPage() {
           <span className="text-[10px] uppercase font-mono tracking-widest text-forest-800 font-semibold">
             Smart Keypad Access & Exit Button
           </span>
-          {reservations.length > 0 && (reservations[0].requestStatus === "pending_approval" || reservations[0].passCode === "Pending Admin Approval" || reservations[0].paymentStatus === "payment_hold") ? (
+          {hasPendingReservation ? (
             <div>
               <div className="font-mono text-xl text-amber-800 font-bold flex items-center gap-2">
                 <span>🔒 Verification Pending</span>
@@ -407,19 +436,19 @@ export default function DashboardPage() {
                 </span>
               </div>
               <p className="text-xs text-charcoal-600 font-sans mt-1">
-                Your payment is under review. Your 6-digit door PIN will be issued and sent via WhatsApp & Email once verified by admin.
+                Your payment reference has been submitted. Your 6-digit door PIN will be issued and delivered via WhatsApp & Email once verified by admin.
               </p>
             </div>
-          ) : (reservations.find((r) => r.requestStatus === "approved" && r.passCode && !r.passCode.includes("Pending"))?.passCode || (profilePin && profilePin.length >= 4)) ? (
+          ) : activeDoorPin ? (
             <div>
               <div className="font-mono text-2xl text-forest-900 font-bold flex items-center gap-2">
-                <span>PIN: #{reservations.find((r) => r.requestStatus === "approved" && r.passCode && !r.passCode.includes("Pending"))?.passCode || profilePin}</span>
+                <span>PIN: #{activeDoorPin}</span>
                 <span className="text-[10px] font-sans font-bold uppercase px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded border border-emerald-300">
                   Active PIN
                 </span>
               </div>
               <p className="text-xs text-charcoal-600 font-sans">
-                Punch #{reservations.find((r) => r.requestStatus === "approved" && r.passCode && !r.passCode.includes("Pending"))?.passCode || profilePin} on exterior door keypad • Exit via push button
+                Punch #{activeDoorPin} on exterior door keypad • Exit via push button
               </p>
             </div>
           ) : (
@@ -428,7 +457,7 @@ export default function DashboardPage() {
                 <span>🔒 No Active Door Pass</span>
               </div>
               <p className="text-xs text-charcoal-600 font-sans mt-1">
-                Book a workstation to activate your smart door keypad PIN.
+                Book a workstation to activate your smart door keypad PIN after payment.
               </p>
             </div>
           )}
@@ -927,15 +956,15 @@ export default function DashboardPage() {
               <div className="font-mono text-xl text-charcoal-900 font-bold flex items-center gap-2">
                 <KeypadIcon className="w-5 h-5 text-emerald-600" />
                 <span>
-                  {profilePin ? `Door Access PIN #${profilePin}` : "🔒 No Active Pass"}
+                  {activeDoorPin ? `Door Access PIN #${activeDoorPin}` : "🔒 No Active Pass"}
                 </span>
               </div>
               <p className="text-xs text-charcoal-600 font-sans">
-                {profilePin
+                {activeDoorPin
                   ? "Type your PIN on the exterior digital keypad to unlock the door. Press the interior push button to exit."
-                  : "Your 6-digit door keypad PIN is activated once your workstation booking is verified & approved by admin."}
+                  : "Your 6-digit door keypad PIN is activated once your workstation booking is verified & payment is confirmed."}
               </p>
-              {profilePin && (
+              {activeDoorPin && (
                 <div className="text-[11px] font-mono text-emerald-700 font-bold pt-1">
                   Active Door Pass
                 </div>

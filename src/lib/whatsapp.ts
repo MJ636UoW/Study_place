@@ -122,22 +122,22 @@ export async function sendWhatsAppBookingPass(params: {
   const { phone, name, passCode, seatOrPass, slotOrDates, amountRupees } = params;
 
   const text = 
-`🏛️ *ELITE STUDY ZONE - Access Confirmation*
-Hello *${name || "Scholar"}*, your workstation reservation is confirmed!
+`🏛️ *ELITE STUDY ZONE - Payment Successful & Door Key Issued*
+Hello *${name || "Scholar"}*, your payment has been confirmed and workstation allocated!
 
-🔑 *Door Access PIN:* *#${passCode}*
-💺 *Allocation:* ${seatOrPass}
+🔑 *This is your Door Key (PIN):* *#${passCode}*
+💺 *Workstation:* ${seatOrPass}
 ⏱️ *Active Time Slot / Dates:* ${slotOrDates}
 ${amountRupees ? `💳 *Amount Paid:* ₹${amountRupees}\n` : ""}\
 📶 *Center Wi-Fi:* EliteStudy_5G
 🔒 *Wi-Fi Password:* FocusQuiet2026
-📍 *Location:* Amrut Nagar, Ghatkopar West, Mumbai
+📍 *Location:* Amrut Nagar, Near Shreyas Cinema, Ghatkopar West, Mumbai
 
 👉 *How to Enter & Exit:*
-• Entry: Type *#${passCode}* on the digital door keypad outside to unlock.
-• Exit: Press the interior push-to-exit button next to the door.
+• Entry: Punch *#${passCode}* on the exterior digital door keypad to unlock.
+• Exit: Press the green push-to-exit button inside next to the door.
 
-For assistance, reply to this message or visit the Curatorial Desk. Have a productive study session!`;
+Visit your Student Portal at https://elitestudyzone.in/dashboard to view your active pass. Have a focused study session!`;
 
   return sendWhatsAppMessage({ toPhone: phone, message: text });
 }
@@ -149,21 +149,19 @@ export async function sendWhatsAppWelcome(params: {
   phone: string;
   name: string;
   email: string;
-  initialPassCode?: string;
 }): Promise<WhatsAppDispatchResult> {
-  const { phone, name, email, initialPassCode } = params;
+  const { phone, name, email } = params;
 
   const text =
 `🏛️ *Welcome to Elite Study Zone!*
 Hello *${name}*, welcome to Mumbai's premier self-study space & focus hub.
 
 📧 *Registered Email:* ${email}
-${initialPassCode ? `🔑 *Your Keypad Pass PIN:* *#${initialPassCode}*\n` : ""}\
-📍 *Center Address:* Amrut Nagar, Ghatkopar West, Mumbai (400086)
-⏱️ *Open Hours:* 07:00 AM – 11:00 PM Daily (24/7 for Dedicated Pass Members)
+📍 *Center Address:* Amrut Nagar, Near Shreyas Cinema, Ghatkopar West, Mumbai (400086)
+⏱️ *Open Hours:* 07:00 AM – 11:00 PM Daily (24/7 for Dedicated Members)
 🌐 *Student Portal:* https://elitestudyzone.in
 
-Need a seat? Book an hourly pass or monthly workstation on our portal anytime. Welcome aboard!`;
+Ready to study? Book your preferred workstation desk at https://elitestudyzone.in/book. Your 24/7 Smart Door Keypad PIN will be activated immediately upon payment confirmation!`;
 
   return sendWhatsAppMessage({ toPhone: phone, message: text });
 }

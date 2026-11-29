@@ -33,15 +33,19 @@ export async function POST(req: NextRequest) {
       role: user.role || "student",
     });
 
+    const hasPaidPlan = Boolean(user.allottedHours && user.allottedHours > 0);
+    const activePin = hasPaidPlan ? user.biometricPin : null;
+
     const res = NextResponse.json({
       success: true,
       user: {
         name: user.name,
         email: resolvedEmail,
         role: user.role,
-        allottedHours: user.allottedHours,
-        deskNumber: user.deskNumber,
-        biometricPin: user.biometricPin,
+        allottedHours: user.allottedHours || 0,
+        deskNumber: user.deskNumber || "",
+        biometricPin: activePin,
+        doorPin: activePin,
       },
     });
 
@@ -49,6 +53,11 @@ export async function POST(req: NextRequest) {
     res.cookies.set("esz_student_session", "active", { path: "/", maxAge: 604800, sameSite: "lax" });
     res.cookies.set("esz_student_email", encodeURIComponent(resolvedEmail), { path: "/", maxAge: 604800, sameSite: "lax" });
     res.cookies.set("esz_student_name", encodeURIComponent(user.name || "Scholar"), { path: "/", maxAge: 604800, sameSite: "lax" });
+    if (activePin) {
+      res.cookies.set("esz_student_pin", activePin, { path: "/", maxAge: 604800, sameSite: "lax" });
+    } else {
+      res.cookies.set("esz_student_pin", "", { path: "/", maxAge: 0 });
+    }
     return res;
   } catch (error: any) {
     console.error("Login Error:", error);
