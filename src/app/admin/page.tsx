@@ -34,7 +34,6 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfigurationBanner } from "@/components/ui/ConfigurationBanner";
 import { AdminService, AuditEvent, EnquiryItem, ModeratedReview } from "@/lib/admin/adminService";
-import { BookingEngine } from "@/lib/booking/bookingEngine";
 import { bookingsFixture } from "@/fixtures";
 import { DEFAULT_PRICING_MATRIX, type PlanPricingRow, SHIFTS } from "@/lib/pricingMatrix";
 import { LayoutAndPhotoManager } from "@/components/admin/LayoutAndPhotoManager";

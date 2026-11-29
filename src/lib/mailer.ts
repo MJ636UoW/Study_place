@@ -1,4 +1,4 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import type { Transporter } from "nodemailer";
 import { AdminSettings } from "@/models/AdminSettings";
 
 interface SendEmailParams {
@@ -8,6 +8,7 @@ interface SendEmailParams {
 }
 
 async function getTransporter(): Promise<{ transporter: Transporter | null; senderEmail: string }> {
+  const nodemailer = (await import("nodemailer")).default;
   // 1. Check environment variables
   const host = process.env.SMTP_HOST;
   const port = parseInt(process.env.SMTP_PORT || "587", 10);

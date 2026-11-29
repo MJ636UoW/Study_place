@@ -44,8 +44,8 @@ import {
   Seat,
   SeatAvailability,
   HoldResponse,
+  bookingAdapter,
 } from "@/lib/bookingAdapter";
-import { realBookingAdapter as bookingAdapter } from "@/lib/booking/bookingEngine";
 import { SvgRoomMap } from "@/components/book/SvgRoomMap";
 import { AccessibleSeatList } from "@/components/book/AccessibleSeatList";
 import { SeatInspector } from "@/components/book/SeatInspector";
