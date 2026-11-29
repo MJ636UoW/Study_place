@@ -1,4 +1,4 @@
-import { type DurationType, doIntervalsOverlap } from "./dateUtils.ts";
+import { type DurationType, doIntervalsOverlap } from "./dateUtils";
 
 export type SeatStatus = "available" | "unavailable" | "selected" | "temporarily_held";
 

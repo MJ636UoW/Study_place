@@ -8,8 +8,8 @@
  * 4. Honest moderation: Never suppresses legitimate criticism or falsifies ratings.
  */
 
-import { BookingEngine } from "../booking/bookingEngine.ts";
-import { AdminService, type ModeratedReview } from "../admin/adminService.ts";
+import { BookingEngine } from "../booking/bookingEngine";
+import { AdminService, type ModeratedReview } from "../admin/adminService";
 
 export interface ReviewSubmissionInput {
   userId: string;

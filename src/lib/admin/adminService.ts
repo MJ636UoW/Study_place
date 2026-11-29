@@ -25,10 +25,10 @@
  * 4. Separate financial accounting: digital captured, cash, refunds, and net collections
  */
 
-import { BookingEngine } from "../booking/bookingEngine.ts";
-import { plansFixture, reviewsFixture, type PlanTier, type MemberReview } from "../../fixtures/index.ts";
-import { DEFAULT_PRICING_MATRIX, type PlanPricingRow } from "../pricingMatrix.ts";
-import { NotificationService } from "../notifications/notificationService.ts";
+import { BookingEngine } from "../booking/bookingEngine";
+import { plansFixture, reviewsFixture, type PlanTier, type MemberReview } from "../../fixtures";
+import { DEFAULT_PRICING_MATRIX, type PlanPricingRow } from "../pricingMatrix";
+import { NotificationService } from "../notifications/notificationService";
 
 export interface AuditEvent {
   id: string;

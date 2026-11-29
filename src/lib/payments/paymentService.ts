@@ -11,8 +11,8 @@
  * 7. Authenticated scheduled reconciliation for missed events.
  */
 
-import { RazorpayClient } from "./razorpay.ts";
-import { BookingEngine } from "../booking/bookingEngine.ts";
+import { RazorpayClient } from "./razorpay";
+import { BookingEngine } from "../booking/bookingEngine";
 
 export interface CreateOrderInput {
   bookingRequestId: string;

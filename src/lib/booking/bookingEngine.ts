@@ -16,7 +16,7 @@
  * - Idempotent submission and retry handling.
  */
 
-import { doIntervalsOverlap } from "../dateUtils.ts";
+import { doIntervalsOverlap } from "../dateUtils";
 import {
   type Seat,
   type SeatAvailability,
@@ -25,11 +25,11 @@ import {
   type HoldResponse,
   type BookingDataAdapter,
   FixtureBookingAdapter,
-} from "../bookingAdapter.ts";
-import { NotificationService } from "../notifications/notificationService.ts";
-import { sendBookingConfirmationEmail } from "../mailer.ts";
-import { sendWhatsAppBookingPass } from "../whatsapp.ts";
-import { syncStudentWithFitFaat } from "../fitfaat.ts";
+} from "../bookingAdapter";
+import { NotificationService } from "../notifications/notificationService";
+import { sendBookingConfirmationEmail } from "../mailer";
+import { sendWhatsAppBookingPass } from "../whatsapp";
+import { syncStudentWithFitFaat } from "../fitfaat";
 
 export interface BookingRequestInput {
   userId: string;
