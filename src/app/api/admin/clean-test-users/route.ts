@@ -18,6 +18,7 @@ async function handleClean(req: NextRequest) {
       "mandar.j.2412",
       "mandar",
       "deepak",
+      "primejoshi",
     ];
 
     const result = await deleteUsersByPatterns(patterns);
