@@ -92,10 +92,10 @@ export function RazorpayCheckoutModal({
   });
   const amountRupeesClean = amountRupeesNumber.toFixed(2);
 
-  const returnUrl = typeof window !== "undefined" ? window.location.href : "https://elitestudyzone.in/book";
-
-  // Universal UPI Intent URI with standard specifications & return callback URL
-  const universalUpiUrl = `upi://pay?pa=${encodeURIComponent(merchantUpiId)}&pn=${encodeURIComponent(merchantName || "Varun Shetty")}&am=${amountRupeesClean}&cu=INR&tn=${encodeURIComponent(`Desk Booking ${seatLabel}`)}&tr=${encodeURIComponent(bookingRequestId)}&url=${encodeURIComponent(returnUrl)}`;
+  // Universal NPCI-compliant UPI Intent URI (Clean P2P parameters without invalid merchant tr/url flags)
+  const cleanNote = encodeURIComponent(`Elite Study Zone ${seatLabel || "Workstation"}`.slice(0, 30));
+  const cleanPn = encodeURIComponent((merchantName || "Varun Shetty").trim());
+  const universalUpiUrl = `upi://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
 
   // Dynamic Amount QR Code Image URL (encodes exact merchant UPI and payable amount)
   const dynamicQrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=8&data=${encodeURIComponent(universalUpiUrl)}`;
@@ -106,23 +106,21 @@ export function RazorpayCheckoutModal({
     setFlowStep("awaiting_payment");
     setErrorMessage(null);
 
-    const note = encodeURIComponent(`Desk Booking ${seatLabel}`);
-    const pn = encodeURIComponent(merchantName || "Varun Shetty");
     let targetLink = universalUpiUrl;
 
     if (app === "phonepe") {
-      targetLink = `phonepe://pay?pa=${merchantUpiId}&pn=${pn}&am=${amountRupeesClean}&cu=INR&tn=${note}&tr=${encodeURIComponent(bookingRequestId)}&url=${encodeURIComponent(returnUrl)}`;
+      targetLink = `phonepe://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
     } else if (app === "gpay") {
-      targetLink = `tez://upi/pay?pa=${merchantUpiId}&pn=${pn}&am=${amountRupeesClean}&cu=INR&tn=${note}&tr=${encodeURIComponent(bookingRequestId)}&url=${encodeURIComponent(returnUrl)}`;
+      targetLink = `tez://upi/pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
     } else if (app === "paytm") {
-      targetLink = `paytmmp://pay?pa=${merchantUpiId}&pn=${pn}&am=${amountRupeesClean}&cu=INR&tn=${note}&tr=${encodeURIComponent(bookingRequestId)}&url=${encodeURIComponent(returnUrl)}`;
+      targetLink = `paytmmp://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
     }
 
     if (typeof window !== "undefined") {
       // Trigger native intent on mobile
       window.location.href = targetLink;
 
-      // Fallback: If specific deep link wasn't recognized by desktop, fallback to universal
+      // Fallback: If specific deep link wasn't recognized by browser, fallback to universal
       setTimeout(() => {
         if (app !== "any") {
           window.location.href = universalUpiUrl;
