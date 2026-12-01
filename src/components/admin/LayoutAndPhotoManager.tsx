@@ -233,7 +233,7 @@ export function LayoutAndPhotoManager({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {SEATS_FIXTURE_18.map((seat) => {
-              const currentImg = seatCustomImages[seat.id] || seat.photoUrl || "/desk-render-01.jpg";
+              const currentImg = seatCustomImages[seat.id] || seat.photoUrl || "";
               const isUploadingThis = uploadingTarget === `seat-${seat.id}`;
               const hasCustomImg = !!seatCustomImages[seat.id];
 
@@ -265,30 +265,40 @@ export function LayoutAndPhotoManager({
                     </div>
 
                     {/* Image Preview Container */}
-                    <div className="relative aspect-[16/10] w-full bg-charcoal-100 rounded-lg overflow-hidden border border-ivory-300 group">
-                      <img
-                        src={currentImg}
-                        alt={seat.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = "/desk-render-01.jpg";
-                        }}
-                      />
+                    <div className="relative aspect-[4/5] max-h-[240px] w-full bg-slate-100 rounded-lg overflow-hidden border border-ivory-300 group">
+                      {currentImg ? (
+                        <img
+                          src={currentImg}
+                          alt={seat.name}
+                          className="w-full h-full object-cover object-[50%_56%] group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-slate-50 to-sky-50 space-y-1">
+                          <span className="w-10 h-10 rounded-xl bg-[#0B2545] text-white font-mono font-bold text-sm flex items-center justify-center">
+                            #{seat.seatNumber.padStart(2, "0")}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-600">
+                            Awaiting photo upload
+                          </span>
+                        </div>
+                      )}
                       {isUploadingThis && (
                         <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white text-xs gap-2">
                           <RefreshCw className="w-5 h-5 animate-spin" />
                           <span>Uploading photo…</span>
                         </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setPreviewModalImg({ title: seat.name, url: currentImg })}
-                        className="absolute bottom-2 right-2 p-1.5 bg-black/70 hover:bg-black text-white rounded-md text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-mono"
-                        title="View Full Photo"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Enlarge</span>
-                      </button>
+                      {currentImg && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewModalImg({ title: seat.name, url: currentImg })}
+                          className="absolute bottom-2 right-2 p-1.5 bg-black/70 hover:bg-black text-white rounded-md text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-mono"
+                          title="View Full Photo"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Enlarge</span>
+                        </button>
+                      )}
                     </div>
 
                     <p className="text-[11px] text-charcoal-600 font-sans line-clamp-1 italic">
@@ -526,11 +536,11 @@ export function LayoutAndPhotoManager({
 
             <div className="relative aspect-[16/10] w-full bg-slate-100 rounded-lg overflow-hidden border border-ivory-300">
               <img
-                src={lockerLayoutImage || "/desk-render-01.jpg"}
+                src={lockerLayoutImage || "/videos/center-entrance-poster.jpg"}
                 alt="15 Lockers Cabinet Layout"
                 className="w-full h-full object-cover"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/desk-render-01.jpg";
+                  (e.target as HTMLImageElement).src = "/videos/center-entrance-poster.jpg";
                 }}
               />
               {uploadingTarget === "layout-lockers" && (

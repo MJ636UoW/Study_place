@@ -147,18 +147,34 @@ export const AccessibleSeatList: React.FC<AccessibleSeatListProps> = ({
                   </div>
 
                   {/* Workstation Photo */}
-                  <div className="relative aspect-[16/9] w-full overflow-hidden rounded border border-ivory-300 bg-ivory-200">
-                    <Image
-                      src={seat.photoUrl || "/desk-render-01.jpg"}
-                      alt={seat.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 350px"
-                      className="object-cover transition-transform duration-300 hover:scale-105"
-                    />
-                    <div className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-charcoal-950/80 text-[9px] font-mono text-ivory-50 uppercase rounded">
-                      Workstation Photo
+                  {seat.photoUrl ? (
+                    <div className="relative aspect-[4/5] max-h-[290px] w-full overflow-hidden rounded-lg border border-ivory-300 bg-slate-100">
+                      <Image
+                        src={seat.photoUrl}
+                        alt={`${seat.name} — Chair #${seat.seatNumber}`}
+                        fill
+                        unoptimized={seat.photoUrl.startsWith("/uploads/")}
+                        sizes="(max-width: 768px) 100vw, 350px"
+                        className="object-cover object-[50%_56%] transition-transform duration-300 hover:scale-105"
+                      />
+                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-[#0B2545]/90 text-[10px] font-mono text-white font-bold uppercase rounded-full flex items-center gap-1 shadow-sm">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        <span>Actual Photo &bull; Chair #{seat.seatNumber.padStart(2, "0")}</span>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-br from-slate-50 via-sky-50/70 to-slate-100 flex flex-col items-center justify-center p-4 text-center space-y-1.5">
+                      <span className="w-11 h-11 rounded-xl bg-[#0B2545] text-white font-mono font-black text-lg flex items-center justify-center shadow-sm">
+                        #{seat.seatNumber.padStart(2, "0")}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-700">
+                        {seat.zone}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-500">
+                        Chair photo updating soon
+                      </span>
+                    </div>
+                  )}
 
                   {statusMessage && (
                     <div className="text-[11px] font-mono text-amber-800">

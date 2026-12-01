@@ -55,6 +55,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { RazorpayCheckoutModal } from "@/components/payments/RazorpayCheckoutModal";
+import { WorkstationVideoBar } from "@/components/media/SanctuaryTourShowcase";
 import { motion } from "motion/react";
 
 function BookContent() {
@@ -122,7 +123,7 @@ function BookContent() {
   // Custom Admin Layout & Images State
   const [seatCustomImages, setSeatCustomImages] = useState<Record<string, string>>({});
   const [lockerCustomImages, setLockerCustomImages] = useState<Record<string, string>>({});
-  const [lockerLayoutImage, setLockerLayoutImage] = useState<string>("/desk-render-01.jpg");
+  const [lockerLayoutImage, setLockerLayoutImage] = useState<string>("/workstations/seat-10.jpg");
   const [workstationLayoutImage, setWorkstationLayoutImage] = useState<string>("/room-layout.png");
   const [isLockerLayoutModalOpen, setIsLockerLayoutModalOpen] = useState<boolean>(false);
 
@@ -354,16 +355,49 @@ function BookContent() {
     setStartDate(`${yr}-${mo}-${da}`);
   };
 
+  // Merge admin-uploaded custom photos into availability records
+  const enrichedAvailabilities = useMemo(() => {
+    return availabilities.map((item) => {
+      const customImg = seatCustomImages[item.seat.id];
+      if (customImg) {
+        return {
+          ...item,
+          seat: {
+            ...item.seat,
+            photoUrl: customImg,
+            hasExactPhoto: true,
+          },
+        };
+      }
+      return item;
+    });
+  }, [availabilities, seatCustomImages]);
+
+  // Pre-select workstation if linked from Homepage (?seat=seat-10 or ?seat=10)
+  const initialSeatParam = searchParams.get("seat");
+  useEffect(() => {
+    if (!initialSeatParam || enrichedAvailabilities.length === 0 || selectedSeat) return;
+    const match = enrichedAvailabilities.find(
+      (a) =>
+        a.seat.id === initialSeatParam ||
+        a.seat.seatNumber === initialSeatParam.replace(/^seat-0?/, "")
+    );
+    if (match && match.status !== "unavailable") {
+      setSelectedSeat(match.seat);
+      setIsInspectorOpen(true);
+    }
+  }, [initialSeatParam, enrichedAvailabilities, selectedSeat]);
+
   // Selected seat availability details
   const selectedAvailability = useMemo(() => {
     if (!selectedSeat) return null;
-    return availabilities.find((a) => a.seat.id === selectedSeat.id) || null;
-  }, [selectedSeat, availabilities]);
+    return enrichedAvailabilities.find((a) => a.seat.id === selectedSeat.id) || null;
+  }, [selectedSeat, enrichedAvailabilities]);
 
   // Total available count
   const availableCount = useMemo(() => {
-    return availabilities.filter((a) => a.status === "available").length;
-  }, [availabilities]);
+    return enrichedAvailabilities.filter((a) => a.status === "available").length;
+  }, [enrichedAvailabilities]);
 
   // 15 Lockers list with admin uploaded custom photos
   const lockersList = useMemo(() => {
@@ -859,7 +893,7 @@ function BookContent() {
                 {/* Physical Locker Photo */}
                 <div className="sm:col-span-4 relative aspect-[4/3] rounded-md overflow-hidden bg-slate-100 border border-ivory-200">
                   <img
-                    src={selectedLocker.photoUrl || "/desk-render-01.jpg"}
+                    src={selectedLocker.photoUrl || "/workstations/seat-10.jpg"}
                     alt={selectedLocker.label}
                     className="w-full h-full object-cover"
                     onError={(e) => {
@@ -945,6 +979,9 @@ function BookContent() {
           </div>
         </div>
 
+        {/* Real Center Video Tour Banner */}
+        <WorkstationVideoBar />
+
         {/* Loading & Error States */}
         {isLoading && (
           <LoadingState
@@ -968,13 +1005,13 @@ function BookContent() {
             <div className={selectedSeat && isInspectorOpen && !isMobile ? "lg:col-span-7" : "lg:col-span-12"}>
               {viewMode === "map" ? (
                 <SvgRoomMap
-                  availabilities={availabilities}
+                  availabilities={enrichedAvailabilities}
                   selectedSeatId={selectedSeat?.id || null}
                   onSelectSeat={handleSelectSeat}
                 />
               ) : (
                 <AccessibleSeatList
-                  availabilities={availabilities}
+                  availabilities={enrichedAvailabilities}
                   selectedSeatId={selectedSeat?.id || null}
                   onSelectSeat={handleSelectSeat}
                 />
@@ -1338,7 +1375,7 @@ function BookContent() {
             </div>
             <div className="relative aspect-[16/10] w-full bg-slate-900 rounded-lg overflow-hidden border border-ivory-300">
               <img
-                src={lockerLayoutImage || "/desk-render-01.jpg"}
+                src={lockerLayoutImage || "/workstations/seat-10.jpg"}
                 alt="15 Lockers Cabinet Layout"
                 className="w-full h-full object-contain"
               />

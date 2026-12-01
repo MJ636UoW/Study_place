@@ -245,8 +245,8 @@ export default function AdminPage() {
   const [heroTaglineInput, setHeroTaglineInput] = useState("Welcome to Elite Study Zone");
   const [heroWelcomeTextInput, setHeroWelcomeTextInput] = useState("A peaceful, fully air-conditioned, distraction-free sanctuary designed for serious aspirants, students, and professionals in Ghatkopar West, Mumbai.");
   const [topBannerTextInput, setTopBannerTextInput] = useState("📍 Amrut Nagar, Ghatkopar West • 24/7 Smart Keypad Access • Flexible Passes from ₹49/hr");
-  const [heroImageUrlInput, setHeroImageUrlInput] = useState("/desk-render-01.jpg");
-  const [galleryImagesInput, setGalleryImagesInput] = useState("/desk-render-01.jpg, /reading-room-wide.jpg, /individual-stacks.jpg");
+  const [heroImageUrlInput, setHeroImageUrlInput] = useState("/videos/center-entrance-poster.jpg");
+  const [galleryImagesInput, setGalleryImagesInput] = useState("/workstations/seat-09.jpg, /workstations/seat-10.jpg, /workstations/seat-14.jpg");
   const [hourlyRateInput, setHourlyRateInput] = useState(49);
   const [dayPassRateInput, setDayPassRateInput] = useState(249);
   const [weeklyRateInput, setWeeklyRateInput] = useState(799);
@@ -258,7 +258,7 @@ export default function AdminPage() {
   
   // Workstations & 15 Lockers Layout & Photo State
   const [workstationLayoutImage, setWorkstationLayoutImage] = useState<string>("/room-layout.png");
-  const [lockerLayoutImage, setLockerLayoutImage] = useState<string>("/desk-render-01.jpg");
+  const [lockerLayoutImage, setLockerLayoutImage] = useState<string>("/videos/center-entrance-poster.jpg");
   const [seatCustomImages, setSeatCustomImages] = useState<Record<string, string>>({});
   const [lockerCustomImages, setLockerCustomImages] = useState<Record<string, string>>({});
   const [lockerCount, setLockerCount] = useState<number>(15);
@@ -1694,7 +1694,7 @@ export default function AdminPage() {
                       type="text"
                       value={heroImageUrlInput}
                       onChange={(e) => setHeroImageUrlInput(e.target.value)}
-                      placeholder="e.g. /desk-render-01.jpg or https://..."
+                      placeholder="e.g. /videos/center-entrance-poster.jpg or https://..."
                       className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-forest-600 font-mono"
                     />
                     {heroImageUrlInput && (

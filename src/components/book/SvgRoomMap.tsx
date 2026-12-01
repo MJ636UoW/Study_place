@@ -325,6 +325,18 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
                   {isSelected ? "SELECTED" : isHeld ? "HELD" : isUnavailable ? "BOOKED" : "AVAILABLE"}
                 </text>
 
+                {/* Desk Photo Indicator Badge (small camera/verified dot for mapped chair photos) */}
+                {seat.photoUrl && !isSelected && (
+                  <circle
+                    cx={seat.mapX + seat.mapWidth - 9}
+                    cy={seat.mapY + 9}
+                    r="3.5"
+                    fill="#10B981"
+                    stroke="#FFFFFF"
+                    strokeWidth="1"
+                  />
+                )}
+
                 {/* Desk Selection Indicator Icon */}
                 {isSelected && (
                   <circle
@@ -339,22 +351,37 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
           })}
         </svg>
 
-        {/* Hover Inspector Tooltip Strip */}
-        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs font-sans min-h-[44px]">
+        {/* Hover Inspector Tooltip Strip with Real Chair Thumbnail */}
+        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 text-xs font-sans min-h-[56px]">
           {hoveredSeat ? (
-            <div className="flex items-center gap-2 text-slate-900 flex-wrap">
-              <span className="font-mono font-extrabold text-[#0B2545] bg-sky-100 px-2 py-0.5 rounded text-xs">
-                Desk #{hoveredSeat.seat.seatNumber}
-              </span>
-              <span className="font-semibold text-slate-800">{hoveredSeat.seat.name}</span>
-              <span className="text-slate-500 text-[11px]">({hoveredSeat.seat.zone})</span>
-              <span className="text-[11px] font-mono text-emerald-800 font-bold">
-                • {hoveredSeat.statusMessage}
-              </span>
+            <div className="flex items-center gap-3 text-slate-900 w-full">
+              {hoveredSeat.seat.photoUrl && (
+                <div className="w-10 h-12 rounded-md overflow-hidden border border-slate-300 bg-white flex-shrink-0 shadow-sm">
+                  <img
+                    src={hoveredSeat.seat.photoUrl}
+                    alt={`Chair #${hoveredSeat.seat.seatNumber}`}
+                    className="w-full h-full object-cover object-[50%_55%]"
+                  />
+                </div>
+              )}
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <span className="font-mono font-extrabold text-[#0B2545] bg-sky-100 px-2 py-0.5 rounded text-xs">
+                  Desk #{hoveredSeat.seat.seatNumber}
+                </span>
+                <span className="font-semibold text-slate-800">{hoveredSeat.seat.name}</span>
+                <span className="text-slate-500 text-[11px]">({hoveredSeat.seat.zone})</span>
+                <span className="text-[11px] font-mono text-emerald-800 font-bold">
+                  &bull; {hoveredSeat.statusMessage}
+                </span>
+              </div>
             </div>
           ) : (
-            <div className="text-slate-500 text-[11px] font-sans flex items-center gap-1.5">
-              <span>👉 Click or tap any open desk (#1 to #18) on the floorplan to reserve.</span>
+            <div className="text-slate-600 text-[11px] font-sans flex items-center justify-between w-full flex-wrap gap-2">
+              <span>👉 Click or tap any desk (#1 to #18) on the floorplan to see its exact chair photo &amp; reserve.</span>
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                <span>Green dot = Exact Chair Photo Live</span>
+              </span>
             </div>
           )}
         </div>
