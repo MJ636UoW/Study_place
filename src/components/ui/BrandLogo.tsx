@@ -20,7 +20,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 }) => {
   const pixelSizes = {
     sm: { img: 28, text: "text-base sm:text-lg", sub: "text-[8px] sm:text-[9px]" },
-    md: { img: 36, text: "text-lg sm:text-xl lg:text-2xl", sub: "text-[9px] sm:text-[10px]" },
+    md: { img: 34, text: "text-base sm:text-lg xl:text-xl", sub: "text-[9px] xl:text-[10px]" },
     lg: { img: 48, text: "text-xl sm:text-2xl lg:text-3xl", sub: "text-[10px] sm:text-xs" },
     xl: { img: 60, text: "text-2xl sm:text-3xl lg:text-4xl", sub: "text-xs" },
   };
@@ -54,7 +54,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           </span>
           <span
             className={clsx(
-              "font-mono uppercase tracking-[0.14em] sm:tracking-[0.2em] font-semibold mt-0.5 whitespace-nowrap",
+              "font-mono uppercase tracking-[0.1em] xl:tracking-[0.16em] font-semibold mt-0.5 whitespace-nowrap",
               pixelSizes[size].sub,
               isLight ? "text-forest-200" : "text-forest-800"
             )}

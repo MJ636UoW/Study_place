@@ -97,7 +97,7 @@ export const Navigation: React.FC = () => {
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/plans", label: "Plans & Hourly" },
-    { href: "/book", label: "Book Workstation" },
+    { href: "/book", label: "Book Seat" },
     { href: "/reviews", label: "Reviews" },
     { href: "/contact", label: "Contact Us" },
     { href: "/dashboard", label: "Student Portal" },
@@ -117,14 +117,14 @@ export const Navigation: React.FC = () => {
       </div>
 
       {/* Main navigation masthead with generous breathing room */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[78px] sm:min-h-[86px] py-3 sm:py-3.5 flex items-center justify-between gap-4">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[78px] sm:min-h-[84px] py-3 flex items-center justify-between gap-4 xl:gap-8">
         {/* Brand mark with Official Lamp & Book Logo */}
-        <div className="py-1">
+        <div className="py-1 flex-shrink-0">
           <BrandLogo linkToHome size="md" />
         </div>
 
         {/* Desktop navigation links */}
-        <nav className="hidden lg:flex items-center gap-1 xl:gap-2" aria-label="Main Navigation">
+        <nav className="hidden xl:flex items-center gap-1 2xl:gap-2 flex-shrink-0" aria-label="Main Navigation">
           {navLinks.map((link) => {
             const isActive =
               link.href === "/"
@@ -135,7 +135,7 @@ export const Navigation: React.FC = () => {
                 key={link.href}
                 href={link.href}
                 className={clsx(
-                  "px-3.5 py-2 text-xs uppercase tracking-wider font-sans font-medium transition-colors relative min-h-[44px] flex items-center",
+                  "px-2.5 xl:px-3 py-2 text-[11px] xl:text-xs uppercase tracking-wide font-sans font-medium transition-colors relative min-h-[44px] flex items-center whitespace-nowrap flex-shrink-0",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-900",
                   isActive
                     ? "text-forest-900 font-semibold"
@@ -145,7 +145,7 @@ export const Navigation: React.FC = () => {
                 <span>{link.label}</span>
                 {isActive && (
                   <span
-                    className="absolute bottom-1 left-3.5 right-3.5 h-[2px] bg-forest-900"
+                    className="absolute bottom-1 left-2.5 right-2.5 h-[2px] bg-forest-900"
                     aria-hidden="true"
                   />
                 )}
@@ -155,7 +155,7 @@ export const Navigation: React.FC = () => {
         </nav>
 
         {/* Desktop Right CTAs */}
-        <div className="hidden sm:flex items-center gap-3">
+        <div className="hidden sm:flex items-center gap-2 xl:gap-3 flex-shrink-0">
           {isLoggedIn ? (
             <div className="relative">
               <button
@@ -167,10 +167,10 @@ export const Navigation: React.FC = () => {
                   {userInitials}
                 </div>
                 <div className="text-left hidden md:block">
-                  <div className="text-xs font-bold text-charcoal-900 leading-tight">
+                  <div className="text-xs font-bold text-charcoal-900 leading-tight max-w-[115px] truncate">
                     {userName}
                   </div>
-                  <div className="text-[10px] font-mono text-emerald-700 font-semibold leading-tight flex items-center gap-1">
+                  <div className="text-[10px] font-mono text-emerald-700 font-semibold leading-tight flex items-center gap-1 whitespace-nowrap">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span>Active Member</span>
                   </div>
@@ -189,7 +189,7 @@ export const Navigation: React.FC = () => {
                     <div className="text-xs font-bold text-charcoal-900">{userName}</div>
                     <div className="text-[11px] font-mono text-charcoal-500 truncate">{userEmail}</div>
                     <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 bg-forest-100 text-forest-800 rounded text-[9px] font-mono uppercase font-bold">
-                      Workstation Desk #04 • Flexi-Hours Active
+                      Elite Study Zone • Student Member
                     </div>
                   </div>
 
@@ -236,16 +236,16 @@ export const Navigation: React.FC = () => {
           ) : (
             <Link
               href="/login"
-              className="px-4 py-2 text-xs uppercase tracking-wider font-bold text-forest-700 hover:text-forest-900 border border-forest-200 bg-white rounded-md min-h-[44px] flex items-center gap-1.5 shadow-sm transition-all"
+              className="px-3 xl:px-4 py-2 text-[11px] xl:text-xs uppercase tracking-wider font-bold text-forest-700 hover:text-forest-900 border border-forest-200 bg-white rounded-md min-h-[44px] flex items-center gap-1.5 shadow-sm transition-all whitespace-nowrap flex-shrink-0"
             >
-              <KeyRound className="w-3.5 h-3.5 text-forest-600" />
+              <KeyRound className="w-3.5 h-3.5 text-forest-600 flex-shrink-0" />
               <span>Student Sign In</span>
             </Link>
           )}
 
           <Link
             href="/book"
-            className="px-5 py-2.5 text-xs uppercase tracking-widest font-bold bg-forest-700 text-white hover:bg-forest-600 active:bg-forest-800 rounded-md shadow-md min-h-[44px] flex items-center transition-all"
+            className="px-3.5 xl:px-5 py-2.5 text-[11px] xl:text-xs uppercase tracking-wider xl:tracking-widest font-bold bg-forest-700 text-white hover:bg-forest-600 active:bg-forest-800 rounded-md shadow-md min-h-[44px] flex items-center transition-all whitespace-nowrap flex-shrink-0"
           >
             Book Workstation
           </Link>
@@ -257,7 +257,7 @@ export const Navigation: React.FC = () => {
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-expanded={mobileMenuOpen}
           aria-label={mobileMenuOpen ? "Close main navigation menu" : "Open main navigation menu"}
-          className="lg:hidden p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-charcoal-800 hover:text-charcoal-950 hover:bg-ivory-100 border border-ivory-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-900"
+          className="xl:hidden p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-charcoal-800 hover:text-charcoal-950 hover:bg-ivory-100 border border-ivory-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-900"
         >
           {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
@@ -265,7 +265,7 @@ export const Navigation: React.FC = () => {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-ivory-200 bg-ivory-50/98 backdrop-blur-md px-6 py-6 space-y-4 animate-in slide-in-from-top-2 duration-200">
+        <div className="xl:hidden border-t border-ivory-200 bg-ivory-50/98 backdrop-blur-md px-6 py-6 space-y-4 animate-in slide-in-from-top-2 duration-200">
           <div className="text-[10px] uppercase font-mono tracking-widest text-amber-700 pb-1 border-b border-ivory-200">
             Navigation Index
           </div>
