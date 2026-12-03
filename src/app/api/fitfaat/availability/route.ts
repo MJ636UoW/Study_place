@@ -6,12 +6,13 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { planText, hours, seatId, startDate, startHour, dailySlot } = body;
+    const { planText, hours, seatId, lockerId, startDate, startHour, dailySlot } = body;
 
     const result = await checkFitFaatSlotAvailability({
       planText,
       hours: hours ? Number(hours) : undefined,
       seatId,
+      lockerId,
       startDate,
       startHour: startHour !== undefined ? Number(startHour) : null,
       dailySlot,

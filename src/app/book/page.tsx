@@ -126,6 +126,11 @@ function BookContent() {
   const [lockerLayoutImage, setLockerLayoutImage] = useState<string>("/workstations/seat-10.jpg");
   const [workstationLayoutImage, setWorkstationLayoutImage] = useState<string>("/room-layout.png");
   const [isLockerLayoutModalOpen, setIsLockerLayoutModalOpen] = useState<boolean>(false);
+  const [fitfaatSlotStatus, setFitfaatSlotStatus] = useState<{
+    seatId: string;
+    available: boolean;
+    message: string;
+  } | null>(null);
 
   // Format hour label
   const formatHourLabel = (h: number) => {
@@ -339,10 +344,36 @@ function BookContent() {
     };
   }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours]);
 
-  // Handle seat selection
+  // Handle seat selection + real-time FitFaat availability check
   const handleSelectSeat = (seat: Seat) => {
     setSelectedSeat(seat);
     setIsInspectorOpen(true);
+    setFitfaatSlotStatus(null);
+
+    fetch("/api/fitfaat/availability", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        planText: `${tenure} ${currentShift.name}`,
+        hours: dailyHours,
+        seatId: seat.id,
+        lockerId: withLocker ? selectedLockerId : undefined,
+        startDate,
+        startHour,
+        dailySlot: timeSlotLabel,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.isSeatAvailable === "boolean") {
+          setFitfaatSlotStatus({
+            seatId: seat.id,
+            available: d.isSeatAvailable,
+            message: d.apiMessage || (d.isSeatAvailable ? "Slot available in FitFaat" : "Slot occupied in FitFaat"),
+          });
+        }
+      })
+      .catch(() => {});
   };
 
   // Quick date presets (strictly preventing past dates & enforcing same-day availability)
@@ -1028,8 +1059,16 @@ function BookContent() {
               <div className="lg:col-span-5 sticky top-28">
                 <SeatInspector
                   seat={inspectedSeat}
-                  status={selectedAvailability?.status || "available"}
-                  statusMessage={selectedAvailability?.statusMessage}
+                  status={
+                    fitfaatSlotStatus?.seatId === selectedSeat.id && !fitfaatSlotStatus.available
+                      ? "unavailable"
+                      : selectedAvailability?.status || "available"
+                  }
+                  statusMessage={
+                    fitfaatSlotStatus?.seatId === selectedSeat.id
+                      ? `FitFaat Live: ${fitfaatSlotStatus.message}`
+                      : selectedAvailability?.statusMessage
+                  }
                   startDate={startDate}
                   endDate={calculatedEndDate}
                   duration={durationTypeForEngine}
@@ -1048,8 +1087,16 @@ function BookContent() {
       {selectedSeat && isMobile && (
         <SeatInspector
           seat={inspectedSeat}
-          status={selectedAvailability?.status || "available"}
-          statusMessage={selectedAvailability?.statusMessage}
+          status={
+            fitfaatSlotStatus?.seatId === selectedSeat.id && !fitfaatSlotStatus.available
+              ? "unavailable"
+              : selectedAvailability?.status || "available"
+          }
+          statusMessage={
+            fitfaatSlotStatus?.seatId === selectedSeat.id
+              ? `FitFaat Live: ${fitfaatSlotStatus.message}`
+              : selectedAvailability?.statusMessage
+          }
           startDate={startDate}
           endDate={calculatedEndDate}
           duration={durationTypeForEngine}

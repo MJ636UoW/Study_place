@@ -62,7 +62,7 @@ let catalogCache: { data: FitFaatLibraryCatalog; expiresAt: number } | null = nu
 async function fitfaatPost<T = any>(
   path: string,
   params: Record<string, string | number | boolean | undefined>,
-  timeoutMs = 10000
+  timeoutMs = 25000
 ): Promise<{ ok: boolean; status: number; data: T | null; error?: string }> {
   const cleanParams: Record<string, string> = {};
   for (const [k, v] of Object.entries(params)) {
@@ -222,19 +222,22 @@ export async function resolveFitFaatIds(options: {
 
   const membershipHoursId = matchedHour?.GymMembershipHoursId || 1;
 
-  // 3. Resolve Seat (from Get_GymLibrarySeatList if populated) and Locker (currently holds Desk 1..18)
+  // 3. Resolve Seat (from Get_GymLibrarySeatList — strictly match Name number first, since Seat 11 & 12 IDs are swapped in FitFaat!)
   const seatNum = extractDeskNumber(options.seatId);
   const matchedSeat = seatNum
-    ? catalog.seats.find((s) => extractDeskNumber(s.Name) === seatNum || s.GymLibrarySeatId === seatNum)
-    : undefined;
-  const matchedDeskInLockers = seatNum
-    ? catalog.lockers.find((l) => extractDeskNumber(l.Name) === seatNum || l.GymLibraryLockerId === seatNum)
+    ? catalog.seats.find((s) => extractDeskNumber(s.Name) === seatNum) ||
+      catalog.seats.find((s) => s.GymLibrarySeatId === seatNum)
     : undefined;
 
-  const fitfaatSeatId = matchedSeat?.GymLibrarySeatId ?? 0;
-  // Lockers in FitFaat currently hold Workstation Desk 1..18; fallback to seatNum if present
-  const fitfaatLockerId =
-    matchedDeskInLockers?.GymLibraryLockerId ?? (seatNum && seatNum >= 1 && seatNum <= 18 ? seatNum : 0);
+  // Only resolve a FitFaat Locker when student explicitly requested a Locker add-on
+  const lockerNum = extractDeskNumber(options.lockerId);
+  const matchedLocker = lockerNum
+    ? catalog.lockers.find((l) => extractDeskNumber(l.Name) === lockerNum) ||
+      catalog.lockers.find((l) => l.GymLibraryLockerId === lockerNum)
+    : undefined;
+
+  const fitfaatSeatId = matchedSeat?.GymLibrarySeatId ?? (seatNum || 1);
+  const fitfaatLockerId = lockerNum ? (matchedLocker?.GymLibraryLockerId ?? lockerNum) : 0;
 
   return {
     catalogSuccess: catalog.success,
@@ -254,6 +257,7 @@ export async function checkFitFaatSlotAvailability(params: {
   planText?: string;
   hours?: number;
   seatId?: string;
+  lockerId?: string;
   startDate?: string;
   startHour?: number | null;
   dailySlot?: string;
@@ -262,6 +266,7 @@ export async function checkFitFaatSlotAvailability(params: {
     planText: params.planText,
     hours: params.hours,
     seatId: params.seatId,
+    lockerId: params.lockerId,
   });
 
   const fromDate = toFitFaatDate(params.startDate);
@@ -273,8 +278,8 @@ export async function checkFitFaatSlotAvailability(params: {
     GymMembershipHoursId: resolved.membershipHoursId,
     FromDate: fromDate,
     FromTime: fromTime,
-    GymLibrarySeatId: resolved.fitfaatSeatId || 0,
-    GymLibraryLockerId: resolved.fitfaatLockerId || "",
+    GymLibrarySeatId: resolved.fitfaatSeatId,
+    GymLibraryLockerId: resolved.fitfaatLockerId > 0 ? resolved.fitfaatLockerId : "",
   });
 
   return {
@@ -282,6 +287,8 @@ export async function checkFitFaatSlotAvailability(params: {
     fromDate,
     fromTime,
     apiSuccess: Boolean(res.data?.IsSuccess),
+    isSeatAvailable: res.data?.Data?.IsSeatAvailable ?? Boolean(res.data?.IsSuccess),
+    isLockerAvailable: res.data?.Data?.IsLockerAvailable ?? true,
     apiMessage: res.data?.Message || res.error || "Unknown response",
     raw: res.data,
   };
@@ -426,9 +433,9 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       UserId: fitfaatUserId || cleanMobile,
       GymMembershipId: resolved.membershipId,
       GymMembershipHoursId: resolved.membershipHoursId,
-      GymLibrarySeatId: resolved.fitfaatSeatId || resolved.fitfaatLockerId || 1,
+      GymLibrarySeatId: resolved.fitfaatSeatId,
       IsLocker: resolved.fitfaatLockerId > 0 ? "true" : "false",
-      GymLibraryLockerId: resolved.fitfaatLockerId || "",
+      GymLibraryLockerId: resolved.fitfaatLockerId > 0 ? resolved.fitfaatLockerId : "",
       FromDate: fromDate,
       FromTime: fromTime,
       CouponCode: "",
