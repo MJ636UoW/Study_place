@@ -288,6 +288,11 @@ function BookContent() {
         }
       });
 
+    // Load live FitFaat Library Catalog (Memberships, Shift Hours & Desks)
+    fetch("/api/fitfaat/catalog")
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+
     // Load custom seat & locker images uploaded by admin
     fetch("/api/admin/settings")
       .then((r) => (r.ok ? r.json() : null))
@@ -1290,7 +1295,7 @@ function BookContent() {
         amountPaise={(holdResult?.totalPrice || totalPayableAmount) * 100}
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
-        onSuccess={(paymentId, passCode) => {
+        onSuccess={async (paymentId, passCode) => {
           setIsHoldDialogOpen(false);
           setIsCheckoutOpen(false);
 
@@ -1310,6 +1315,7 @@ function BookContent() {
               seatLabel: selectedSeat ? `Workstation ${selectedSeat.seatNumber} (${selectedSeat.name})` : "Dedicated Workstation",
               roomName: selectedSeat?.zone || "Main Study Sanctuary",
               tierName: `${tenure.toUpperCase()} Plan (${currentShift.name})`,
+              hours: dailyHours,
               startDate: startDate,
               endDate: calculatedEndDate,
               startHour: startHour,
@@ -1331,7 +1337,7 @@ function BookContent() {
             const updated = [newBooking, ...existing];
             localStorage.setItem("esz_student_bookings", JSON.stringify(updated));
 
-            fetch("/api/member/bookings", {
+            await fetch("/api/member/bookings", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(newBooking),

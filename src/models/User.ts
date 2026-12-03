@@ -17,7 +17,9 @@ export interface IUser extends Document {
   biometricPin: string;
   avatarUrl?: string;
   hasPaidRegistrationFee?: boolean;
-  membershipTier?: "none" | "hourly" | "weekly" | "monthly";
+  membershipTier?: "none" | "hourly" | "weekly" | "monthly" | "weekend";
+  fitfaatUserId?: string;
+  fitfaatSyncedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,7 +42,9 @@ const UserSchema: Schema<IUser> = new Schema(
     biometricPin: { type: String, default: "" },
     avatarUrl: { type: String, default: "" },
     hasPaidRegistrationFee: { type: Boolean, default: false },
-    membershipTier: { type: String, enum: ["none", "hourly", "weekly", "monthly"], default: "none" },
+    membershipTier: { type: String, enum: ["none", "hourly", "weekly", "monthly", "weekend"], default: "none" },
+    fitfaatUserId: { type: String, default: "" },
+    fitfaatSyncedAt: { type: Date, default: null },
   },
   {
     timestamps: true,

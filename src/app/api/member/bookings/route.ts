@@ -21,6 +21,20 @@ export async function GET(req: NextRequest) {
     const engineAllocs = BookingEngine.getAllAllocations().filter((a) => a.userId === userId);
     const engineReqs = BookingEngine.getAllRequests().filter((r) => r.userId === userId);
 
+    // Also include persistent MongoDB bookings (with Door PIN & FitFaat sync metadata)
+    let mongoBookings: any[] = [];
+    try {
+      const { isMongoAvailable } = await import("@/lib/hybridDb");
+      if (await isMongoAvailable()) {
+        const { Booking } = await import("@/models/Booking");
+        mongoBookings = await Booking.find({
+          $or: [{ userEmail: userId.toLowerCase() }, { userId }],
+        })
+          .sort({ createdAt: -1 })
+          .lean();
+      }
+    } catch {}
+
     // 3. Queue any upcoming membership ending reminders if ending in <= 3 days
     NotificationService.queueMembershipEndingReminders(
       engineAllocs.map((a) => ({
@@ -41,6 +55,7 @@ export async function GET(req: NextRequest) {
       userId,
       allocations: engineAllocs,
       requests: engineReqs,
+      bookings: mongoBookings,
       notifications,
     });
   } catch (error: unknown) {
@@ -92,22 +107,70 @@ export async function POST(req: NextRequest) {
       booking.passCode === "Pending Admin Approval" ||
       booking.doorPin === "Pending Admin Approval";
 
+    const bookingRef = booking.bookingRef || booking.id || `ESZ-${Date.now()}`;
+    const bookingHours = Number(booking.hours || 2);
+    const amountPaise = Math.round(parseFloat(booking.totalPriceRupees || "99") * 100);
+
     // 1. Register into BookingEngine queue so the request appears in the Admin Portal under "Pending Intake"
     BookingEngine.addPendingUtrBooking({
-      id: booking.id || booking.bookingRef || `BK-${Date.now()}`,
-      requestNumber: booking.bookingRef || booking.id || `REQ-${Date.now().toString().slice(-4)}`,
+      id: booking.id || bookingRef,
+      requestNumber: bookingRef,
       userId: email || "student",
       userName: name,
       userEmail: email || "",
       userPhone: phone,
       seatId: booking.seatId || "desk-04",
       seatLabel: booking.seatLabel || "Dedicated Workstation",
+      lockerLabel: booking.lockerLabel || "None",
       planId: booking.tierName || "One Visit Plan",
-      startDate: booking.startDate || new Date().toISOString().split("T")[0],
-      endDate: booking.endDate || booking.startDate || new Date().toISOString().split("T")[0],
-      totalPricePaise: Math.round(parseFloat(booking.totalPriceRupees || "99") * 100),
+      hours: bookingHours,
+      startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
+      dailySlot: booking.dailySlot || "",
+      startDate: bookingStartDate,
+      endDate: booking.endDate || bookingStartDate,
+      totalPricePaise: amountPaise,
       utrNumber: booking.utrNumber || "",
     });
+
+    // Persist booking record directly in MongoDB dataset immediately
+    let existingFitFaatUserId = "";
+    try {
+      const { isMongoAvailable, findUserByEmail } = await import("@/lib/hybridDb");
+      if (await isMongoAvailable()) {
+        const { Booking } = await import("@/models/Booking");
+        const dbUser: any = email ? await findUserByEmail(email) : null;
+        existingFitFaatUserId = dbUser?.fitfaatUserId || "";
+        await Booking.findOneAndUpdate(
+          { bookingRef },
+          {
+            bookingRef,
+            userId: dbUser?._id || email || "student",
+            userName: name,
+            userEmail: email || "student@elitestudyzone.in",
+            userPhone: phone,
+            seatId: booking.seatId || "desk-04",
+            seatLabel: booking.seatLabel || "Dedicated Workstation",
+            lockerLabel: booking.lockerLabel || "None",
+            tierName: booking.tierName || "One Visit Plan",
+            hours: bookingHours,
+            startHour: booking.startHour !== undefined ? Number(booking.startHour) : null,
+            dailySlot: booking.dailySlot || "",
+            startDate: new Date(bookingStartDate),
+            endDate: new Date(booking.endDate || bookingStartDate),
+            status: isPendingAdminApproval ? "pending" : "confirmed",
+            amountPaise,
+            utrNumber: booking.utrNumber || "",
+            doorPin: isPendingAdminApproval ? "" : doorPin,
+            biometricPassCode: isPendingAdminApproval ? "" : doorPin,
+            fitfaatUserId: existingFitFaatUserId,
+            fitfaatSyncStatus: "pending",
+          },
+          { upsert: true, new: true }
+        );
+      }
+    } catch (mongoSaveErr) {
+      console.warn("[Bookings API] MongoDB save error:", mongoSaveErr);
+    }
 
     // 2. If awaiting admin verification: Do NOT dispatch Door PIN or sync FitFaat yet!
     // The PIN will be generated and dispatched ONLY when the admin approves the request.
@@ -116,7 +179,7 @@ export async function POST(req: NextRequest) {
         success: true,
         booking,
         status: "pending_approval",
-        message: "Payment reference submitted successfully. Waiting for admin approval.",
+        message: "Payment reference submitted successfully and stored in database. Waiting for admin approval.",
       });
     }
 
@@ -125,11 +188,11 @@ export async function POST(req: NextRequest) {
       sendBookingConfirmationEmail({
         to: email,
         name,
-        bookingRef: booking.bookingRef || booking.id || `ESZ-${Date.now()}`,
+        bookingRef,
         seatLabel: booking.seatLabel || "Dedicated Workstation",
         roomName: booking.roomName || "Main Study Sanctuary",
         timeSlotOrDuration: booking.tierName || "Custom Study Session",
-        startDate: booking.startDate || new Date().toISOString().split("T")[0],
+        startDate: bookingStartDate,
         endDate: booking.endDate,
         amountRupees: booking.totalPriceRupees || "99.00",
         doorPin,
@@ -152,7 +215,36 @@ export async function POST(req: NextRequest) {
         email: email || "",
         biometricPin: doorPin,
         planDuration: booking.tierName,
-      }).catch((e) => console.warn("[FitFaat] Booking sync error:", e));
+        hours: bookingHours,
+        seatId: booking.seatId,
+        lockerId: booking.lockerLabel !== "None" ? booking.lockerLabel : undefined,
+        startDate: bookingStartDate,
+        startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
+        dailySlot: booking.dailySlot || "",
+        amountRupees: booking.totalPriceRupees || "99",
+        existingFitFaatUserId,
+      })
+        .then(async (fitRes) => {
+          try {
+            const { isMongoAvailable } = await import("@/lib/hybridDb");
+            if (await isMongoAvailable()) {
+              const { Booking } = await import("@/models/Booking");
+              await Booking.findOneAndUpdate(
+                { bookingRef },
+                {
+                  fitfaatUserId: fitRes.fitfaatUserId || existingFitFaatUserId,
+                  fitfaatMembershipId: fitRes.fitfaatMembershipId ?? null,
+                  fitfaatMembershipHoursId: fitRes.fitfaatMembershipHoursId ?? null,
+                  fitfaatSeatId: fitRes.fitfaatSeatId ?? null,
+                  fitfaatLockerId: fitRes.fitfaatLockerId ?? null,
+                  fitfaatSyncStatus: fitRes.syncStatus,
+                  fitfaatSyncMessage: fitRes.message,
+                }
+              );
+            }
+          } catch {}
+        })
+        .catch((e) => console.warn("[FitFaat] Booking sync error:", e));
     }
 
     return NextResponse.json({ success: true, booking });

@@ -9,6 +9,39 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Hydrate pending MongoDB bookings into BookingEngine so they survive server restarts
+  try {
+    const { isMongoAvailable } = await import("@/lib/hybridDb");
+    if (await isMongoAvailable()) {
+      const { Booking } = await import("@/models/Booking");
+      const { BookingEngine } = await import("@/lib/booking/bookingEngine");
+      const dbPending = await Booking.find({ status: "pending" }).sort({ createdAt: -1 }).lean();
+      for (const b of dbPending) {
+        BookingEngine.addPendingUtrBooking({
+          id: b.bookingRef,
+          requestNumber: b.bookingRef,
+          userId: b.userEmail,
+          userName: b.userName,
+          userEmail: b.userEmail,
+          userPhone: b.userPhone || "",
+          seatId: b.seatId,
+          seatLabel: b.seatLabel || b.seatId,
+          lockerLabel: b.lockerLabel || "None",
+          planId: b.tierName,
+          hours: b.hours || 2,
+          startHour: b.startHour ?? undefined,
+          dailySlot: b.dailySlot || "",
+          startDate: new Date(b.startDate).toISOString().split("T")[0],
+          endDate: new Date(b.endDate).toISOString().split("T")[0],
+          totalPricePaise: b.amountPaise || 9900,
+          utrNumber: b.utrNumber || "",
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("[Admin Requests Hydrate] Error:", err);
+  }
+
   const pendingRequests = AdminService.getPendingRequests();
   const expiringHolds = AdminService.getExpiringHolds();
   const exceptions = AdminService.getPaymentExceptions();
