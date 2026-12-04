@@ -27,9 +27,26 @@ import {
   FixtureBookingAdapter,
 } from "../bookingAdapter";
 import { NotificationService } from "../notifications/notificationService";
-import { sendBookingConfirmationEmail } from "../mailer";
-import { sendWhatsAppBookingPass } from "../whatsapp";
-import { syncStudentWithFitFaat } from "../fitfaat";
+
+export interface ApprovedUtrBookingPayload {
+  bookingRef: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  userPhone: string;
+  seatId: string;
+  seatLabel: string;
+  lockerLabel: string;
+  planId: string;
+  hours: number;
+  startHour?: number;
+  dailySlot: string;
+  startDate: string;
+  endDate: string;
+  totalPricePaise: number;
+  utrNumber: string;
+  doorPin: string;
+}
 
 export interface BookingRequestInput {
   userId: string;
@@ -57,6 +74,7 @@ export interface HoldApprovalResult {
   allocationId?: string;
   passCode?: string;
   holdExpiresAt?: string;
+  approvedPayload?: ApprovedUtrBookingPayload;
   message: string;
   error?: string;
 }
@@ -450,142 +468,42 @@ export class BookingEngine {
 
     req.status = isUtrPayment ? "approved" : "under_review";
 
-    // When admin approves a paid UPI submission: Dispatch Email, WhatsApp, and Biometric sync!
+    // When admin approves a paid UPI submission: return payload for server-only side effects (MongoDB, FitFaat, Email, WhatsApp)
     if (isUtrPayment) {
-      const email = (req as any).userEmail || req.userId;
-      const name = (req as any).userName || "Scholar";
-      const phone = (req as any).userPhone || "";
+      const userEmail = (req as any).userEmail || req.userId;
+      const userName = (req as any).userName || "Scholar";
+      const userPhone = (req as any).userPhone || "";
       const seatLabel = (req as any).seatLabel || `Workstation Desk ${req.seatId}`;
       const lockerLabel = (req as any).lockerLabel || "None";
       const hours = Number((req as any).hours || 2);
       const startHour = (req as any).startHour !== undefined ? Number((req as any).startHour) : undefined;
       const dailySlot = (req as any).dailySlot || "";
-      const amountRupees = ((req.totalPricePaise || 9900) / 100).toFixed(2);
       const bookingRef = req.requestNumber || req.id;
-
-      // Sync with FitFaat Backend + eSSL Device & persist into MongoDB dataset
-      let existingFitFaatUserId = "";
-      let studentUser: any = null;
-      try {
-        const { findUserByEmail } = await import("@/lib/hybridDb");
-        studentUser = await findUserByEmail(email);
-        if (studentUser) {
-          existingFitFaatUserId = studentUser.fitfaatUserId || "";
-          studentUser.biometricPin = pin;
-          studentUser.doorPin = pin;
-          studentUser.deskNumber = req.seatId || "Desk-04";
-          if (lockerLabel && lockerLabel !== "None") {
-            studentUser.lockerNumber = lockerLabel;
-          }
-          studentUser.allottedHours = Math.max(Number(studentUser.allottedHours || 0), hours, 48);
-        }
-      } catch (err) {
-        console.warn("[Admin Approval] User lookup error:", err);
-      }
-
-      let fitfaatResult: any = null;
-      if (phone) {
-        try {
-          fitfaatResult = await syncStudentWithFitFaat({
-            name,
-            mobile: phone,
-            email,
-            biometricPin: pin,
-            planDuration: req.planId,
-            hours,
-            seatId: req.seatId,
-            lockerId: lockerLabel !== "None" ? lockerLabel : undefined,
-            startDate: req.startDate,
-            startHour,
-            dailySlot,
-            amountRupees,
-            existingFitFaatUserId,
-          });
-        } catch (e) {
-          console.warn("[Admin Approval FitFaat] Error:", e);
-        }
-      }
-
-      // Persist updated FitFaat IDs & Door PIN on User and Booking in MongoDB
-      try {
-        if (studentUser && typeof studentUser.save === "function") {
-          if (fitfaatResult?.fitfaatUserId) {
-            studentUser.fitfaatUserId = fitfaatResult.fitfaatUserId;
-            studentUser.fitfaatSyncedAt = new Date();
-          }
-          await studentUser.save();
-        }
-        const { isMongoAvailable } = await import("@/lib/hybridDb");
-        if (await isMongoAvailable()) {
-          const { Booking } = await import("@/models/Booking");
-          await Booking.findOneAndUpdate(
-            { bookingRef },
-            {
-              bookingRef,
-              userId: studentUser?._id || req.userId,
-              userName: name,
-              userEmail: email,
-              userPhone: phone,
-              seatId: req.seatId,
-              seatLabel,
-              lockerLabel,
-              tierName: req.planId || "Workstation Session",
-              hours,
-              startHour: startHour ?? null,
-              dailySlot,
-              startDate: new Date(req.startDate),
-              endDate: new Date(req.endDate),
-              status: "confirmed",
-              amountPaise: req.totalPricePaise || 9900,
-              utrNumber: (req as any).utrNumber || "",
-              doorPin: pin,
-              biometricPassCode: pin,
-              fitfaatUserId: fitfaatResult?.fitfaatUserId || existingFitFaatUserId || "",
-              fitfaatMembershipId: fitfaatResult?.fitfaatMembershipId ?? null,
-              fitfaatMembershipHoursId: fitfaatResult?.fitfaatMembershipHoursId ?? null,
-              fitfaatSeatId: fitfaatResult?.fitfaatSeatId ?? null,
-              fitfaatLockerId: fitfaatResult?.fitfaatLockerId ?? null,
-              fitfaatSyncStatus: fitfaatResult?.syncStatus || (phone ? "partial" : "pending"),
-              fitfaatSyncMessage: fitfaatResult?.message || "",
-            },
-            { upsert: true, new: true }
-          );
-        }
-      } catch (persistErr) {
-        console.warn("[Admin Approval] MongoDB Booking persist error:", persistErr);
-      }
-
-      if (email && email.includes("@")) {
-        sendBookingConfirmationEmail({
-          to: email,
-          name,
-          bookingRef,
-          seatLabel,
-          roomName: "Main Study Sanctuary",
-          timeSlotOrDuration: req.planId || "Workstation Session",
-          startDate: req.startDate,
-          endDate: req.endDate,
-          amountRupees,
-          doorPin: pin,
-        }).catch((e) => console.warn("[Admin Approval Email] Error:", e));
-      }
-
-      if (phone) {
-        sendWhatsAppBookingPass({
-          phone,
-          name,
-          passCode: pin,
-          seatOrPass: seatLabel,
-          slotOrDates: `${req.startDate} to ${req.endDate}`,
-          amountRupees,
-        }).catch((e) => console.warn("[Admin Approval WhatsApp] Error:", e));
-      }
 
       return {
         success: true,
         allocationId,
         passCode: pin,
         holdExpiresAt: undefined,
+        approvedPayload: {
+          bookingRef,
+          userId: req.userId,
+          userEmail,
+          userName,
+          userPhone,
+          seatId: req.seatId,
+          seatLabel,
+          lockerLabel,
+          planId: req.planId,
+          hours,
+          startHour,
+          dailySlot,
+          startDate: req.startDate,
+          endDate: req.endDate,
+          totalPricePaise: req.totalPricePaise || 9900,
+          utrNumber: (req as any).utrNumber || "",
+          doorPin: pin,
+        },
         message: `Payment verified by admin! 6-digit Door PIN (#${pin}) issued and dispatched to student via WhatsApp & Email.`,
       };
     }

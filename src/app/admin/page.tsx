@@ -422,6 +422,25 @@ export default function AdminPage() {
     setTimeout(() => setStatusMessage(null), 4000);
   };
 
+  const fetchServerRequests = async () => {
+    try {
+      const res = await fetch("/api/admin/requests");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success) {
+        if (Array.isArray(data.pendingRequests)) setPendingRequests(data.pendingRequests);
+        if (Array.isArray(data.expiringHolds)) setExpiringHolds(data.expiringHolds);
+        if (Array.isArray(data.exceptions)) setExceptions(data.exceptions);
+      }
+    } catch {
+      // Fallback to local state if network request fails
+    }
+  };
+
+  useEffect(() => {
+    fetchServerRequests();
+  }, []);
+
   const refreshAllState = () => {
     setFinancial(AdminService.getFinancialBreakdown());
     setPendingRequests(AdminService.getPendingRequests());
@@ -433,6 +452,7 @@ export default function AdminPage() {
     setReviews(AdminService.getReviews());
     setAuditLog(AdminService.getAuditHistory());
     setPlans(AdminService.getPlans());
+    fetchServerRequests();
   };
 
   useEffect(() => {
@@ -442,21 +462,51 @@ export default function AdminPage() {
 
   // Handlers for Queues
   const handleApproveRequest = async (requestId: string) => {
-    const res = await AdminService.approveRequest(requestId, staffId, 15);
-    if (res.success) {
-      showToast(res.message || `Request Approved! Door PIN issued (#${res.passCode}) and dispatched via WhatsApp & Email.`);
-      refreshAllState();
-    } else {
-      showToast(`Approval Failed: ${res.message}`);
+    try {
+      const resp = await fetch("/api/admin/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "approve",
+          requestId,
+          staffId,
+          holdDurationMinutes: 15,
+        }),
+      });
+      const res = await resp.json();
+      if (resp.ok && res.success) {
+        showToast(res.message || `Request Approved! Door PIN issued (#${res.passCode}) and dispatched via WhatsApp & Email.`);
+        await fetchServerRequests();
+      } else {
+        showToast(`Approval Failed: ${res.message || "Unable to approve request"}`);
+      }
+    } catch {
+      showToast("Approval Failed: Network error while contacting admin API.");
     }
   };
 
   const handleRejectRequest = async (requestId: string) => {
     const reason = prompt("State curatorial reason for rejection:") || "Curatorial desk review decision";
-    const res = await AdminService.rejectRequest(requestId, staffId, reason);
-    if (res.success) {
-      showToast("Request rejected and hold released safely.");
-      refreshAllState();
+    try {
+      const resp = await fetch("/api/admin/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reject",
+          requestId,
+          staffId,
+          reason,
+        }),
+      });
+      const res = await resp.json();
+      if (resp.ok && res.success) {
+        showToast("Request rejected and hold released safely.");
+        await fetchServerRequests();
+      } else {
+        showToast(`Rejection Failed: ${res.message || "Unable to reject request"}`);
+      }
+    } catch {
+      showToast("Rejection Failed: Network error while contacting admin API.");
     }
   };
 
