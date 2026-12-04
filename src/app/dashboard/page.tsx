@@ -33,12 +33,15 @@ import {
   User,
   Clock,
   ShieldCheck,
+  QrCode,
 } from "lucide-react";
 import { ConfigurationBanner } from "@/components/ui/ConfigurationBanner";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, Textarea } from "@/components/ui/Input";
 import { RazorpayCheckoutModal } from "@/components/payments/RazorpayCheckoutModal";
+import { QrDoorScanner } from "@/components/QrDoorScanner";
+import { evaluateBookingTimeWindow } from "@/lib/dateUtils";
 
 interface ReservationItem {
   id: string;
@@ -49,6 +52,9 @@ interface ReservationItem {
   tierName: string;
   startDate: string;
   endDate: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
   requestStatus: "submitted" | "under_review" | "approved" | "rejected" | "expired" | "cancelled";
   paymentStatus: "unpaid" | "payment_hold" | "paid" | "failed" | "refunded";
   totalPricePaise: number;
@@ -199,13 +205,40 @@ export default function DashboardPage() {
   const [renewalResult, setRenewalResult] = useState<string | null>(null);
 
   // Fetch live notifications and bookings from API
-  const refreshMemberData = async () => {
+  const refreshMemberData = async (emailOverride?: string) => {
     try {
-      const emailParam = profileEmail ? encodeURIComponent(profileEmail) : "student";
+      const targetEmail = emailOverride || profileEmail;
+      const emailParam = targetEmail ? encodeURIComponent(targetEmail) : "student";
       const res = await fetch(`/api/member/bookings?userId=${emailParam}`);
       const data = await res.json();
       if (data.success && data.notifications) {
         setNotifications(data.notifications);
+      }
+      if (data.success && Array.isArray(data.bookings) && data.bookings.length > 0) {
+        const mapped: ReservationItem[] = data.bookings.map((b: any) => ({
+          id: b.bookingRef || String(b._id),
+          bookingRef: b.bookingRef || String(b._id),
+          seatId: b.seatId || "seat-04",
+          seatLabel: b.seatLabel || b.seatId || "Workstation Desk",
+          roomName: "Main Study Sanctuary",
+          tierName: b.tierName || "Workstation Session",
+          startDate: b.startDate ? new Date(b.startDate).toISOString().split("T")[0] : "",
+          endDate: b.endDate ? new Date(b.endDate).toISOString().split("T")[0] : "",
+          hours: b.hours,
+          startHour: b.startHour ?? null,
+          dailySlot: b.dailySlot || "",
+          requestStatus:
+            b.status === "confirmed"
+              ? "approved"
+              : b.status === "cancelled"
+                ? "cancelled"
+                : "under_review",
+          paymentStatus: b.status === "confirmed" ? "paid" : "payment_hold",
+          totalPricePaise: b.amountPaise || 9900,
+          totalPriceRupees: ((b.amountPaise || 9900) / 100).toFixed(2),
+          passCode: b.status === "confirmed" ? (b.doorPin || b.biometricPassCode || b.bookingRef) : "Pending Admin Approval",
+        }));
+        setReservations(mapped);
       }
     } catch (e) {
       console.error("Failed to load member telemetry:", e);
@@ -213,8 +246,10 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    refreshMemberData();
-  }, []);
+    if (profileEmail) {
+      refreshMemberData(profileEmail);
+    }
+  }, [profileEmail]);
 
   // Handle Cancellation submission
   const handleConfirmCancellation = async () => {
@@ -358,22 +393,23 @@ export default function DashboardPage() {
   const hasPendingReservation = useMemo(() => {
     return (
       reservations.length > 0 &&
-      (reservations[0].requestStatus === "pending_approval" ||
+      (reservations[0].requestStatus === "under_review" ||
+        reservations[0].requestStatus === "submitted" ||
         reservations[0].passCode === "Pending Admin Approval" ||
-        reservations[0].paymentStatus === "payment_hold" ||
-        reservations[0].paymentStatus === "awaiting_verification")
+        reservations[0].paymentStatus === "payment_hold")
     );
   }, [reservations]);
 
-  const activeDoorPin = useMemo(() => {
-    if (approvedReservation?.passCode) {
-      return approvedReservation.passCode.replace(/^PASS-/, "");
-    }
-    if (allocatedHours > 0 && profilePin && profilePin.length >= 4) {
-      return profilePin;
-    }
-    return null;
-  }, [approvedReservation, allocatedHours, profilePin]);
+  const activeWindowStatus = useMemo(() => {
+    if (!approvedReservation) return null;
+    return evaluateBookingTimeWindow({
+      startDate: approvedReservation.startDate,
+      endDate: approvedReservation.endDate,
+      hours: approvedReservation.hours,
+      startHour: approvedReservation.startHour,
+      dailySlot: approvedReservation.dailySlot,
+    });
+  }, [approvedReservation]);
 
   return (
     <div className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
@@ -423,45 +459,12 @@ export default function DashboardPage() {
 
       {/* Member Keycard Quick Credentials Card */}
       <div className="p-6 sm:p-8 border border-forest-900/30 bg-forest-50/40 grid grid-cols-1 md:grid-cols-3 gap-6 items-center shadow-editorial">
-        <div className="space-y-1">
-          <span className="text-[10px] uppercase font-mono tracking-widest text-forest-800 font-semibold">
-            Smart Keypad Access & Exit Button
-          </span>
-          {hasPendingReservation ? (
-            <div>
-              <div className="font-mono text-xl text-amber-800 font-bold flex items-center gap-2">
-                <span>🔒 Verification Pending</span>
-                <span className="text-[10px] font-sans font-bold uppercase px-2 py-0.5 bg-amber-100 text-amber-900 rounded border border-amber-300">
-                  Awaiting Admin Approval
-                </span>
-              </div>
-              <p className="text-xs text-charcoal-600 font-sans mt-1">
-                Your payment reference has been submitted. Your 6-digit door PIN will be issued and delivered via WhatsApp & Email once verified by admin.
-              </p>
-            </div>
-          ) : activeDoorPin ? (
-            <div>
-              <div className="font-mono text-2xl text-forest-900 font-bold flex items-center gap-2">
-                <span>PIN: #{activeDoorPin}</span>
-                <span className="text-[10px] font-sans font-bold uppercase px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded border border-emerald-300">
-                  Active PIN
-                </span>
-              </div>
-              <p className="text-xs text-charcoal-600 font-sans">
-                Punch #{activeDoorPin} on exterior door keypad • Exit via push button
-              </p>
-            </div>
-          ) : (
-            <div>
-              <div className="font-mono text-lg text-charcoal-600 font-bold flex items-center gap-2">
-                <span>🔒 No Active Door Pass</span>
-              </div>
-              <p className="text-xs text-charcoal-600 font-sans mt-1">
-                Book a workstation to activate your smart door keypad PIN after payment.
-              </p>
-            </div>
-          )}
-        </div>
+        <QrDoorScanner
+          hasPendingReservation={hasPendingReservation}
+          approvedReservation={approvedReservation}
+          windowStatus={activeWindowStatus}
+          onScanSuccess={() => refreshMemberData(profileEmail)}
+        />
 
         <div className="space-y-1 border-t md:border-t-0 md:border-l border-forest-200/80 pt-4 md:pt-0 md:pl-6">
           <span className="text-[10px] uppercase font-mono tracking-widest text-charcoal-500">
@@ -537,7 +540,7 @@ export default function DashboardPage() {
                   No Active Workstation Reservations
                 </h3>
                 <p className="text-xs sm:text-sm text-charcoal-600 max-w-md mx-auto">
-                  You haven&apos;t reserved a study desk or hourly pass yet. Choose your preferred table, pick your time slot, and get your Door Keypad PIN instantly.
+                  You haven&apos;t reserved a study desk or hourly pass yet. Choose your preferred table, pick your time slot, and unlock QR Code Door Scanner access for your booking window.
                 </p>
                 <div className="pt-2">
                   <Link
@@ -794,16 +797,16 @@ export default function DashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-ivory-200 gap-2">
             <div>
               <h2 className="font-serif text-2xl sm:text-3xl text-charcoal-900">
-                Door Keypad Attendance & Entry History
+                QR Door Scanner & Entry History
               </h2>
               <p className="text-xs text-charcoal-600 font-sans mt-1">
-                Verified door keypad PIN unlocks and push-to-exit records for Elite Study Zone.
+                Verified QR code door scan check-ins and push-to-exit records for Elite Study Zone.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-[10px] font-mono uppercase text-emerald-800 font-bold rounded">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Door Keypad Active</span>
+                <span>QR Scanner Security Active</span>
               </span>
             </div>
           </div>
@@ -811,19 +814,19 @@ export default function DashboardPage() {
           <div className="p-4 bg-slate-900 text-white rounded-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-forest-600/30 border border-forest-500/40 flex items-center justify-center">
-                <KeypadIcon className="w-5 h-5 text-emerald-400" />
+                <QrCode className="w-5 h-5 text-emerald-400" />
               </div>
               <div>
                 <div className="text-xs font-mono font-bold uppercase text-emerald-400">
-                  Terminal: Smart Door Keypad (#KEYPAD-CTRL-01)
+                  Terminal: QR Code Door Scanner (#SDE7261100184)
                 </div>
                 <div className="text-[11px] text-slate-300">
-                  Elite Study Zone, Amrut Nagar, Ghatkopar West • Keypad Entry & Push-to-Exit Button
+                  Elite Study Zone, Amrut Nagar, Ghatkopar West • QR Scan Entry & Push-to-Exit Button
                 </div>
               </div>
             </div>
             <div className="text-left md:text-right font-mono text-[11px] text-slate-400">
-              Anti-Passback & Time-Slot Validation: <span className="text-emerald-400 font-bold">Active</span>
+              Time-Slot QR Validation: <span className="text-emerald-400 font-bold">Active</span>
             </div>
           </div>
 
@@ -859,7 +862,7 @@ export default function DashboardPage() {
                     {log.type === "check_in" ? (
                       <>
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span className="text-emerald-900 font-bold">Keypad Entry</span>
+                        <span className="text-emerald-900 font-bold">QR Scan Entry</span>
                       </>
                     ) : (
                       <>
@@ -872,7 +875,7 @@ export default function DashboardPage() {
                     {log.seatId || "Flexi-Desk"}
                   </div>
                   <div className="col-span-2 font-mono text-[10px] text-charcoal-600">
-                    PIN Verified
+                    QR Verified
                   </div>
                   <div className="col-span-2 text-right">
                     <span className="px-2 py-0.5 bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-mono uppercase font-bold rounded">
@@ -951,22 +954,26 @@ export default function DashboardPage() {
 
             <div className="p-6 bg-white border border-ivory-300 rounded-xl shadow-editorial space-y-2">
               <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-500 font-bold block">
-                Smart Door Keypad Access
+                QR Code Door Scanner Security
               </span>
               <div className="font-mono text-xl text-charcoal-900 font-bold flex items-center gap-2">
-                <KeypadIcon className="w-5 h-5 text-emerald-600" />
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
                 <span>
-                  {activeDoorPin ? `Door Access PIN #${activeDoorPin}` : "🔒 No Active Pass"}
+                  {approvedReservation
+                    ? activeWindowStatus?.isActiveNow
+                      ? "QR Door Scanner Active"
+                      : "QR Scheduled for Booked Slot"
+                    : "No Active QR Pass"}
                 </span>
               </div>
               <p className="text-xs text-charcoal-600 font-sans">
-                {activeDoorPin
-                  ? "Type your PIN on the exterior digital keypad to unlock the door. Press the interior push button to exit."
-                  : "Your 6-digit door keypad PIN is activated once your workstation booking is verified & payment is confirmed."}
+                {approvedReservation
+                  ? activeWindowStatus?.reason || "Open the My Reservations tab to scan the entrance door QR code during your active time window. Press the interior push button to exit."
+                  : "Your time-slot QR door scanner unlocks automatically once your workstation booking is verified & payment is confirmed."}
               </p>
-              {activeDoorPin && (
+              {approvedReservation && (
                 <div className="text-[11px] font-mono text-emerald-700 font-bold pt-1">
-                  Active Door Pass
+                  Window: {activeWindowStatus?.windowLabel}
                 </div>
               )}
             </div>

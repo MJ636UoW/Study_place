@@ -26,14 +26,14 @@ export const DURATION_RULES: DurationRule[] = [
     id: "week",
     label: "Weekly Plan",
     sublabel: "7 Consecutive Days",
-    description: "Seven continuous days of dedicated desk access with high-speed internet & smart keypad pass.",
+    description: "Seven continuous days of dedicated desk access with high-speed internet & QR door scanner pass.",
     basePrice: 549,
   },
   {
     id: "month",
     label: "Monthly Plan",
     sublabel: "30 Calendar Days",
-    description: "Full calendar month of dedicated desk access, smart keypad door PIN access, and optional locker.",
+    description: "Full calendar month of dedicated desk access, QR code door scanner access, and optional locker.",
     basePrice: 1349,
   },
   {
@@ -195,4 +195,122 @@ export function getTomorrowDateStr(dateStr: string): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+export interface BookingTimeWindowStatus {
+  isActiveNow: boolean;
+  status: "active" | "upcoming" | "expired";
+  windowLabel: string;
+  reason: string;
+}
+
+/**
+ * Get current date, hour, and minute in Indian Standard Time (Asia/Kolkata)
+ */
+export function getIstNowDetails(): { todayStr: string; currentHour: number; currentMinute: number; totalMinutes: number } {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "00";
+  const todayStr = `${get("year")}-${get("month")}-${get("day")}`;
+  const currentHour = parseInt(get("hour"), 10) % 24;
+  const currentMinute = parseInt(get("minute"), 10);
+  return {
+    todayStr,
+    currentHour,
+    currentMinute,
+    totalMinutes: currentHour * 60 + currentMinute,
+  };
+}
+
+function formatHour12(h24: number): string {
+  const normalized = ((h24 % 24) + 24) % 24;
+  const suffix = normalized >= 12 ? "PM" : "AM";
+  const h12 = normalized % 12 === 0 ? 12 : normalized % 12;
+  return `${String(h12).padStart(2, "0")}:00 ${suffix}`;
+}
+
+/**
+ * Evaluate whether a confirmed booking is currently inside its active access window (IST).
+ * Applies a 15-minute early/exit grace period around slotted hours.
+ */
+export function evaluateBookingTimeWindow(booking: {
+  startDate: string;
+  endDate: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
+}): BookingTimeWindowStatus {
+  const startYmd = (booking.startDate || "").slice(0, 10);
+  const endYmd = ((booking.endDate || booking.startDate) || "").slice(0, 10);
+  const { todayStr, totalMinutes } = getIstNowDetails();
+
+  const hours = Number(booking.hours || 0);
+  const hasStartHour =
+    booking.startHour !== undefined &&
+    booking.startHour !== null &&
+    !Number.isNaN(Number(booking.startHour));
+  const startH = hasStartHour ? Number(booking.startHour) : null;
+
+  const slotHours = hours > 0 && hours < 24 ? hours : 2;
+  const windowLabel =
+    startH !== null
+      ? `${startYmd} • ${formatHour12(startH)} – ${formatHour12(startH + slotHours)}`
+      : startYmd === endYmd
+        ? `${startYmd} (All Day)`
+        : `${startYmd} to ${endYmd}`;
+
+  if (todayStr < startYmd) {
+    return {
+      isActiveNow: false,
+      status: "upcoming",
+      windowLabel,
+      reason: `QR scanner unlocks on ${startYmd}${startH !== null ? ` at ${formatHour12(startH)}` : ""}.`,
+    };
+  }
+
+  if (todayStr > endYmd) {
+    return {
+      isActiveNow: false,
+      status: "expired",
+      windowLabel,
+      reason: `Your booking window ended on ${endYmd}. Please book a new slot to re-enable QR door access.`,
+    };
+  }
+
+  if (startH !== null && (hours > 0 && hours < 24 || startYmd === endYmd)) {
+    const startMin = startH * 60 - 15; // 15-min check-in grace
+    const endMin = (startH + slotHours) * 60 + 15; // 15-min checkout grace
+    if (totalMinutes < startMin) {
+      return {
+        isActiveNow: false,
+        status: "upcoming",
+        windowLabel,
+        reason: `QR scanner activates 15 mins before your slot (${formatHour12(startH)} – ${formatHour12(startH + slotHours)} IST).`,
+      };
+    }
+    if (totalMinutes > endMin) {
+      return {
+        isActiveNow: false,
+        status: "expired",
+        windowLabel,
+        reason: `Today's ${formatHour12(startH)} – ${formatHour12(startH + slotHours)} IST slot has ended.`,
+      };
+    }
+  }
+
+  return {
+    isActiveNow: true,
+    status: "active",
+    windowLabel,
+    reason: `Active now (${windowLabel} IST). Scan the door QR to unlock entry.`,
+  };
 }

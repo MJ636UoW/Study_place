@@ -122,10 +122,10 @@ export async function sendWhatsAppBookingPass(params: {
   const { phone, name, passCode, seatOrPass, slotOrDates, amountRupees } = params;
 
   const text = 
-`🏛️ *ELITE STUDY ZONE - Payment Successful & Door Key Issued*
-Hello *${name || "Scholar"}*, your payment has been confirmed and workstation allocated!
+`🏛️ *ELITE STUDY ZONE - Payment Confirmed & QR Door Access Ready*
+Hello *${name || "Scholar"}*, your payment has been verified and workstation allocated!
 
-🔑 *This is your Door Key (PIN):* *#${passCode}*
+📱 *Access Method:* Time-Slot QR Code Scanner (Pass *#${passCode}*)
 💺 *Workstation:* ${seatOrPass}
 ⏱️ *Active Time Slot / Dates:* ${slotOrDates}
 ${amountRupees ? `💳 *Amount Paid:* ₹${amountRupees}\n` : ""}\
@@ -134,10 +134,10 @@ ${amountRupees ? `💳 *Amount Paid:* ₹${amountRupees}\n` : ""}\
 📍 *Location:* Amrut Nagar, Near Shreyas Cinema, Ghatkopar West, Mumbai
 
 👉 *How to Enter & Exit:*
-• Entry: Punch *#${passCode}* on the exterior digital door keypad to unlock.
+• Entry: Open https://elitestudyzone.in/dashboard during your active slot and tap *Scan Door Machine QR* to scan the entrance QR code.
 • Exit: Press the green push-to-exit button inside next to the door.
 
-Visit your Student Portal at https://elitestudyzone.in/dashboard to view your active pass. Have a focused study session!`;
+Have a focused study session!`;
 
   return sendWhatsAppMessage({ toPhone: phone, message: text });
 }
@@ -161,7 +161,7 @@ Hello *${name}*, welcome to Mumbai's premier self-study space & focus hub.
 ⏱️ *Open Hours:* 07:00 AM – 11:00 PM Daily (24/7 for Dedicated Members)
 🌐 *Student Portal:* https://elitestudyzone.in
 
-Ready to study? Book your preferred workstation desk at https://elitestudyzone.in/book. Your 24/7 Smart Door Keypad PIN will be activated immediately upon payment confirmation!`;
+Ready to study? Book your preferred workstation desk at https://elitestudyzone.in/book. Your time-slot QR Code Door Scanner access will unlock immediately upon payment confirmation!`;
 
   return sendWhatsAppMessage({ toPhone: phone, message: text });
 }

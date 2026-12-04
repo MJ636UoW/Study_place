@@ -37,6 +37,7 @@ import { AdminService, AuditEvent, EnquiryItem, ModeratedReview } from "@/lib/ad
 import { bookingsFixture } from "@/fixtures";
 import { DEFAULT_PRICING_MATRIX, type PlanPricingRow, SHIFTS } from "@/lib/pricingMatrix";
 import { LayoutAndPhotoManager } from "@/components/admin/LayoutAndPhotoManager";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
 
 export default function AdminPage() {
   // Operational Navigation
@@ -244,7 +245,20 @@ export default function AdminPage() {
   const [heroHeadlineInput, setHeroHeadlineInput] = useState("Your Space for Focus, Productivity & Success.");
   const [heroTaglineInput, setHeroTaglineInput] = useState("Welcome to Elite Study Zone");
   const [heroWelcomeTextInput, setHeroWelcomeTextInput] = useState("A peaceful, fully air-conditioned, distraction-free sanctuary designed for serious aspirants, students, and professionals in Ghatkopar West, Mumbai.");
-  const [topBannerTextInput, setTopBannerTextInput] = useState("📍 Amrut Nagar, Ghatkopar West • 24/7 Smart Keypad Access • Flexible Passes from ₹49/hr");
+  const [topBannerTextInput, setTopBannerTextInput] = useState("📍 Amrut Nagar, Ghatkopar West • 24/7 QR Code Door Access • Flexible Passes from ₹49/hr");
+  const [doorQrCodeInput, setDoorQrCodeInput] = useState("ESZ-DOOR-SDE7261100184");
+  const [doorUnlockApiUrlInput, setDoorUnlockApiUrlInput] = useState("");
+  const [qrDoorLogs, setQrDoorLogs] = useState<Array<{
+    id: string;
+    userName: string;
+    seatId: string;
+    bookingRef: string;
+    action: string;
+    method: string;
+    terminal: string;
+    timestamp: string;
+  }>>([]);
+  const [isSavingQrConfig, setIsSavingQrConfig] = useState(false);
   const [heroImageUrlInput, setHeroImageUrlInput] = useState("/videos/center-entrance-poster.jpg");
   const [galleryImagesInput, setGalleryImagesInput] = useState("/workstations/seat-09.jpg, /workstations/seat-10.jpg, /workstations/seat-14.jpg");
   const [hourlyRateInput, setHourlyRateInput] = useState(49);
@@ -338,7 +352,17 @@ export default function AdminPage() {
           if (s.seatCustomImages) setSeatCustomImages(s.seatCustomImages);
           if (s.lockerCustomImages) setLockerCustomImages(s.lockerCustomImages);
           if (s.lockerCount) setLockerCount(s.lockerCount);
+          if (s.doorQrCode) setDoorQrCodeInput(s.doorQrCode);
+          if (s.doorUnlockApiUrl !== undefined) setDoorUnlockApiUrlInput(s.doorUnlockApiUrl);
         }
+      })
+      .catch(() => {});
+
+    fetch("/api/door/qr-unlock")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.doorQrCode) setDoorQrCodeInput(d.doorQrCode);
+        if (Array.isArray(d?.logs)) setQrDoorLogs(d.logs);
       })
       .catch(() => {});
   }, []);
@@ -389,6 +413,8 @@ export default function AdminPage() {
           wifiSsid: wifiSsidInput,
           wifiPassword: wifiPasswordInput,
           centerAddress: centerAddressInput,
+          doorQrCode: doorQrCodeInput,
+          doorUnlockApiUrl: doorUnlockApiUrlInput,
         }),
       });
 
@@ -475,7 +501,7 @@ export default function AdminPage() {
       });
       const res = await resp.json();
       if (resp.ok && res.success) {
-        showToast(res.message || `Request Approved! Door PIN issued (#${res.passCode}) and dispatched via WhatsApp & Email.`);
+        showToast(res.message || `Request Approved! QR Code Door Access activated (#${res.passCode}) and dispatched via WhatsApp & Email.`);
         await fetchServerRequests();
       } else {
         showToast(`Approval Failed: ${res.message || "Unable to approve request"}`);
@@ -775,7 +801,7 @@ export default function AdminPage() {
           { id: "pending", label: "Pending Intake", count: pendingRequests.length },
           { id: "holds", label: "Expiring Holds", count: expiringHolds.length },
           { id: "attendance", label: "Seat & Attendance", count: reservedSeats.length },
-          { id: "keypad", label: "Smart Keypad & Door Access", count: keypadUsers.length },
+          { id: "keypad", label: "QR Door Security", count: qrDoorLogs.length },
           { id: "endings", label: "Upcoming Expirations", count: upcomingEndings.length },
           { id: "exceptions", label: "Payment Exceptions", count: exceptions.totalExceptionsCount },
           { id: "enquiries", label: "Inbound Enquiries", count: enquiries.filter((e) => e.status === "new").length },
@@ -878,7 +904,7 @@ export default function AdminPage() {
                         onClick={() => handleApproveRequest(req.id)}
                         className={hasUtr ? "bg-emerald-700 hover:bg-emerald-600 text-white font-bold" : ""}
                       >
-                        {hasUtr ? "✅ Verify Payment & Issue Door PIN" : "Approve Hold (15 Min)"}
+                        {hasUtr ? "✅ Verify Payment & Activate QR Access" : "Approve Hold (15 Min)"}
                       </Button>
                       <Button
                         variant="ghost"
@@ -972,7 +998,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* QUEUE: SMART WI-FI KEYPAD & DOOR ACCESS HARDWARE INTEGRATION */}
+      {/* QUEUE: QR CODE DOOR SCANNER & HARDWARE INTEGRATION */}
       {activeQueue === "keypad" && (
         <div className="p-6 border border-forest-200 bg-white rounded-md shadow-md space-y-6">
           {/* Header & Connection Switch */}
@@ -980,13 +1006,13 @@ export default function AdminPage() {
             <div>
               <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[11px] font-mono rounded font-bold uppercase mb-1">
                 <span className={`w-2 h-2 rounded-full ${deviceConnected ? "bg-emerald-600 animate-pulse" : "bg-rose-500"}`} />
-                <span>{deviceConnected ? "Smart Cloud Keypad + Exit Button Active & Online" : "Device Disconnected"}</span>
+                <span>{deviceConnected ? "QR Code Door Scanner + Exit Button Active" : "Scanner Paused"}</span>
               </div>
               <h2 className="font-sans font-extrabold text-2xl text-charcoal-900">
-                Door Access Control (Keypad Entry + Push-to-Exit)
+                Door Access Control (Time-Slot QR Scanner + Push-to-Exit)
               </h2>
               <p className="text-xs text-charcoal-600 font-sans">
-                Real-time door lock management. Outer door unlocks via student PIN (valid strictly during booked slot); interior unlocks via push button.
+                Students scan the entrance QR from their dashboard after login & payment approval—strictly validated for their booked time slot.
               </p>
             </div>
 
@@ -996,17 +1022,26 @@ export default function AdminPage() {
                 size="sm"
                 onClick={() => {
                   setDeviceConnected(!deviceConnected);
-                  showToast(deviceConnected ? "Access Controller disconnected." : "Smart Door Keypad connected over Wi-Fi!");
+                  showToast(deviceConnected ? "QR Door Scanner paused." : "QR Door Scanner active!");
                 }}
               >
-                {deviceConnected ? "Disconnect Controller" : "Connect Controller"}
+                {deviceConnected ? "Pause Scanner" : "Enable Scanner"}
               </Button>
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => showToast("Door Keypad Synced: 4 active slot PINs verified, lock relay operational.")}
+                onClick={async () => {
+                  try {
+                    const r = await fetch("/api/door/qr-unlock");
+                    const d = await r.json();
+                    if (Array.isArray(d?.logs)) setQrDoorLogs(d.logs);
+                    showToast("Refreshed live QR Door scan logs.");
+                  } catch {
+                    showToast("Unable to refresh QR Door scan logs.");
+                  }
+                }}
               >
-                Sync Device PINs
+                Refresh QR Logs
               </Button>
             </div>
           </div>
@@ -1014,209 +1049,129 @@ export default function AdminPage() {
           {/* Device Configuration & Telemetry Bar */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono">
             <div>
-              <span className="text-[10px] text-slate-500 uppercase font-bold">Hardware Setup</span>
-              <div className="font-bold text-slate-900 text-sm mt-0.5">Wi-Fi Smart Touch Keypad</div>
-              <div className="text-[11px] text-slate-600">Outer Entry • IP68 Waterproof</div>
+              <span className="text-[10px] text-slate-500 uppercase font-bold">Security Source</span>
+              <div className="font-bold text-slate-900 text-sm mt-0.5">QR Code Time-Slot Scanner</div>
+              <div className="text-[11px] text-slate-600">Replaces keypad PIN entry</div>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-bold">FitFaat / eSSL Device</span>
+              <div className="font-bold text-forest-700 text-sm mt-0.5">SDE7261100184</div>
+              <div className="text-[11px] text-slate-600">Synced via FitFaat Web API</div>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-bold">Hardware Unlock API</span>
+              <div className={`font-bold text-sm mt-0.5 ${doorUnlockApiUrlInput ? "text-emerald-700" : "text-amber-700"}`}>
+                {doorUnlockApiUrlInput ? "Remote Relay Configured" : "Awaiting FitFaat Endpoint"}
+              </div>
+              <div className="text-[11px] text-slate-600">Paste URL below when provided</div>
             </div>
             <div>
               <span className="text-[10px] text-slate-500 uppercase font-bold">Exit Mechanism</span>
-              <div className="font-bold text-forest-700 text-sm mt-0.5">Interior Push-to-Exit Button</div>
-              <div className="text-[11px] text-slate-600">Stainless Steel NO/COM Relay</div>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-500 uppercase font-bold">Lock Hardware</span>
-              <div className="font-bold text-slate-900 text-sm mt-0.5">600 lbs Electromagnetic Lock</div>
-              <div className="text-[11px] text-emerald-600 font-bold">Relay Status: Secured (Energized)</div>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-500 uppercase font-bold">Active Time-Slot PINs</span>
-              <div className="font-bold text-slate-900 text-sm mt-0.5">{keypadUsers.length} Valid Passcodes</div>
-              <div className="text-[11px] text-slate-600">Auto-Expire on Slot End: Active</div>
+              <div className="font-bold text-slate-900 text-sm mt-0.5">Interior Push-to-Exit</div>
+              <div className="text-[11px] text-emerald-600 font-bold">Instant Exit Relay Active</div>
             </div>
           </div>
 
-          {/* Action 1: Manually Issue / Sync Door PIN for a Student */}
-          <div className="p-4 border border-forest-200 bg-forest-50/60 rounded-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-sans font-bold text-sm text-forest-950">
-                1. Issue & Push Time-Bound Door PIN to Keypad
-              </h3>
-              <span className="text-[10px] font-mono uppercase bg-forest-200 text-forest-900 px-2 py-0.5 rounded font-bold">
-                Cloud-to-Door Sync
-              </span>
+          {/* Machine QR Poster & Hardware API URL Configuration */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-5 border border-forest-200 bg-forest-50/50 rounded-lg items-center">
+            <div className="bg-white p-4 rounded-xl border border-forest-200 shadow-sm flex flex-col items-center gap-2 text-center">
+              <QrCodeSvg value={doorQrCodeInput || "ESZ-DOOR-SDE7261100184"} size={172} />
+              <div className="text-[11px] font-mono font-bold text-forest-900">
+                {doorQrCodeInput || "ESZ-DOOR-SDE7261100184"}
+              </div>
+              <p className="text-[10px] text-charcoal-500 font-sans">
+                Print & mount this QR on the entrance door/machine. Logged-in students scan it from their dashboard during their booked slot.
+              </p>
             </div>
-            <p className="text-xs text-forest-900 font-sans">
-              Enter student name and booked time slot to generate a random 6-digit PIN and dispatch it to the entrance keypad via Wi-Fi.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <input
-                type="text"
-                placeholder="Student Name (e.g. Rahul Mehta)"
-                value={enrollStudentName}
-                onChange={(e) => setEnrollStudentName(e.target.value)}
-                className="flex-1 px-3 py-2 text-xs border border-charcoal-300 rounded font-sans bg-white"
-              />
-              <input
-                type="text"
-                placeholder="Time Slot (e.g. 10:00 — 14:00)"
-                value={enrollSlotWindow}
-                onChange={(e) => setEnrollSlotWindow(e.target.value)}
-                className="w-48 px-3 py-2 text-xs border border-charcoal-300 rounded font-mono bg-white"
-              />
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  if (!enrollStudentName) return showToast("Please enter a student name.");
-                  const randomPin = Math.floor(100000 + Math.random() * 900000);
-                  const newUser = {
-                    pin: randomPin,
-                    name: enrollStudentName,
-                    slotWindow: enrollSlotWindow || "07:00 — 11:00 (Today)",
-                    status: "active_synced" as const,
-                  };
-                  setKeypadUsers([newUser, ...keypadUsers]);
-                  setDoorAccessLogs([
-                    {
-                      id: `punch-${Date.now()}`,
-                      userName: enrollStudentName,
-                      seatId: enrollSeatId,
-                      action: "Door Unlocked (Entry)",
-                      timestamp: "Just now",
-                      method: `Door Keypad PIN (${randomPin})`,
-                      terminal: "Exterior Keypad",
-                    },
-                    ...doorAccessLogs,
-                  ]);
-                  setEnrollStudentName("");
-                  showToast(`Student '${newUser.name}' generated PIN #${randomPin} valid for ${newUser.slotWindow}!`);
-                }}
-              >
-                Push PIN to Keypad
-              </Button>
-            </div>
-          </div>
 
-          {/* Action 2: Link Temporary / Direct Guest PINs */}
-          <div className="p-4 border border-amber-300 bg-amber-50/70 rounded-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-sans font-bold text-sm text-amber-950">
-                2. Link Unassigned Keypad Passcode to Student
-              </h3>
-              <span className="text-[10px] font-mono uppercase bg-amber-200 text-amber-900 px-2 py-0.5 rounded font-bold">
-                Guest Passcode Assignment
-              </span>
-            </div>
-            <p className="text-xs text-amber-900 font-sans">
-              Assign an existing keypad passcode to a registered student profile or extend valid slot duration.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 items-center">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold text-amber-900">Unassigned PIN:</span>
-                <select
-                  value={unlinkedPinToLink}
-                  onChange={(e) => setUnlinkedPinToLink(Number(e.target.value))}
-                  className="px-3 py-2 text-xs font-mono border border-amber-300 rounded bg-white"
-                >
-                  {keypadUsers
-                    .filter((u) => u.status === "scheduled")
-                    .map((u) => (
-                      <option key={u.pin} value={u.pin}>
-                        PIN #{u.pin} ({u.name})
-                      </option>
-                    ))}
-                </select>
+            <div className="lg:col-span-2 space-y-4">
+              <div>
+                <h3 className="font-sans font-bold text-sm text-forest-950">
+                  Entrance Machine QR Code & FitFaat Unlock Endpoint
+                </h3>
+                <p className="text-xs text-charcoal-600 font-sans mt-0.5">
+                  Configure the QR identifier mounted on the door and paste the FitFaat/eSSL remote door-unlock webhook URL once their API team provides it.
+                </p>
               </div>
 
-              <input
-                type="text"
-                placeholder="Assign to Student Name"
-                value={targetStudentForLink}
-                onChange={(e) => setTargetStudentForLink(e.target.value)}
-                className="flex-1 px-3 py-2 text-xs border border-amber-300 rounded font-sans bg-white"
-              />
+              <div className="space-y-3">
+                <div>
+                  <label className="text-[11px] font-mono uppercase text-charcoal-700 font-bold block mb-1">
+                    Door Machine QR Code Payload
+                  </label>
+                  <input
+                    type="text"
+                    value={doorQrCodeInput}
+                    onChange={(e) => setDoorQrCodeInput(e.target.value)}
+                    placeholder="ESZ-DOOR-SDE7261100184"
+                    className="w-full px-3 py-2 text-xs font-mono border border-charcoal-300 rounded bg-white"
+                  />
+                </div>
 
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  if (!targetStudentForLink) return showToast("Enter a student name to link PIN.");
-                  setKeypadUsers(
-                    keypadUsers.map((u) => (u.pin === unlinkedPinToLink ? { ...u, name: targetStudentForLink, status: "active_synced" } : u))
-                  );
-                  showToast(`PIN #${unlinkedPinToLink} successfully assigned to ${targetStudentForLink}!`);
-                  setTargetStudentForLink("");
-                }}
-              >
-                Assign & Activate PIN
-              </Button>
+                <div>
+                  <label className="text-[11px] font-mono uppercase text-charcoal-700 font-bold block mb-1">
+                    FitFaat / Machine Remote Door Unlock API URL (Optional until API team shares)
+                  </label>
+                  <input
+                    type="url"
+                    value={doorUnlockApiUrlInput}
+                    onChange={(e) => setDoorUnlockApiUrlInput(e.target.value)}
+                    placeholder="https://www.fitfaat.com/Api/Web/..."
+                    className="w-full px-3 py-2 text-xs font-mono border border-charcoal-300 rounded bg-white"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    isLoading={isSavingQrConfig}
+                    onClick={async () => {
+                      setIsSavingQrConfig(true);
+                      try {
+                        const res = await fetch("/api/admin/settings", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            doorQrCode: doorQrCodeInput,
+                            doorUnlockApiUrl: doorUnlockApiUrlInput,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                          showToast("QR Door Security configuration saved to MongoDB!");
+                        } else {
+                          showToast(data.error || "Failed to save QR configuration.");
+                        }
+                      } catch {
+                        showToast("Network error saving QR configuration.");
+                      } finally {
+                        setIsSavingQrConfig(false);
+                      }
+                    }}
+                  >
+                    Save QR Door Settings
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.print()}
+                  >
+                    Print Machine QR Poster
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Table: Active Door Keypad PINs Registry */}
-          <div className="space-y-2">
-            <h3 className="font-sans font-bold text-sm text-charcoal-900">
-              Active & Scheduled Door Keypad PINs ({keypadUsers.length})
-            </h3>
-            <div className="border border-charcoal-200 rounded overflow-hidden">
-              <table className="w-full text-left text-xs font-mono">
-                <thead className="bg-slate-900 text-white font-bold uppercase text-[10px]">
-                  <tr>
-                    <th className="p-3">Door Keypad PIN</th>
-                    <th className="p-3">Student Name</th>
-                    <th className="p-3">Valid Time Slot Window</th>
-                    <th className="p-3">Device Status</th>
-                    <th className="p-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-charcoal-200 bg-white">
-                  {keypadUsers.map((u) => (
-                    <tr key={u.pin} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold text-forest-700">#{u.pin}</td>
-                      <td className="p-3 font-sans font-bold text-charcoal-900">{u.name}</td>
-                      <td className="p-3 text-charcoal-700">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          {u.slotWindow}
-                        </span>
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            u.status === "active_synced"
-                              ? "bg-forest-100 text-forest-900"
-                              : "bg-amber-100 text-amber-900 animate-pulse"
-                          }`}
-                        >
-                          {u.status === "active_synced" ? "Active on Keypad" : "Scheduled Slot"}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setKeypadUsers(keypadUsers.filter((item) => item.pin !== u.pin));
-                            showToast(`Revoked PIN #${u.pin} from door lock keypad.`);
-                          }}
-                          className="text-rose-600 hover:underline font-bold text-[11px]"
-                        >
-                          Revoke PIN
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Table: Real-Time Door Access Activity Ledger (Entry + Push-to-Exit) */}
+          {/* Table: Real-Time QR Door Scan Activity Ledger */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="font-sans font-bold text-sm text-charcoal-900">
-                Live Door Access & Exit Activity Ledger
+                Live QR Door Scan Activity Ledger ({qrDoorLogs.length})
               </h3>
               <span className="text-[11px] font-mono text-slate-500">
-                Outer keypad PIN entries & interior push-to-exit unlocks
+                Time-slot validated student QR scans on device SDE7261100184
               </span>
             </div>
             <div className="border border-charcoal-200 rounded overflow-hidden">
@@ -1226,28 +1181,34 @@ export default function AdminPage() {
                     <th className="p-3">Student Name</th>
                     <th className="p-3">Assigned Desk</th>
                     <th className="p-3">Door Action</th>
-                    <th className="p-3">Access Method</th>
-                    <th className="p-3">Hardware Terminal</th>
+                    <th className="p-3">Booking Ref</th>
+                    <th className="p-3">Terminal</th>
                     <th className="p-3 text-right">Timestamp</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-charcoal-200 bg-white">
-                  {doorAccessLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-forest-50/50">
-                      <td className="p-3 font-bold font-sans text-charcoal-900">{log.userName}</td>
-                      <td className="p-3 text-forest-700 font-bold">{log.seatId}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          log.action.includes("Exit") ? "bg-blue-100 text-blue-900" : "bg-emerald-100 text-emerald-800"
-                        }`}>
-                          {log.action}
-                        </span>
+                  {qrDoorLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-6 text-center text-charcoal-500 font-sans">
+                        No QR door scans recorded yet. Scans appear here as soon as a student scans the door QR during their booked slot.
                       </td>
-                      <td className="p-3 text-charcoal-600">{log.method}</td>
-                      <td className="p-3 text-charcoal-600">{log.terminal}</td>
-                      <td className="p-3 text-right text-charcoal-500">{log.timestamp}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    qrDoorLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-forest-50/50">
+                        <td className="p-3 font-bold font-sans text-charcoal-900">{log.userName}</td>
+                        <td className="p-3 text-forest-700 font-bold">{log.seatId}</td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="p-3 text-charcoal-600">{log.bookingRef}</td>
+                        <td className="p-3 text-charcoal-600">{log.terminal}</td>
+                        <td className="p-3 text-right text-charcoal-500">{log.timestamp}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -2341,7 +2302,7 @@ export default function AdminPage() {
                     <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-mono text-charcoal-600 space-y-1">
                       <div><strong>AI Bot Webhook Callback URL:</strong> <code>https://elitestudyzone.in/api/whatsapp/webhook</code></div>
                       <div><strong>Verify Token:</strong> <code>esz_whatsapp_verify_token_2026</code></div>
-                      <div className="text-emerald-700">✓ Every student registration and hourly pass automatically sends door PIN and access details to both WhatsApp and Email!</div>
+                      <div className="text-emerald-700">✓ Every confirmed student booking automatically sends QR Door Scanner pass details to both WhatsApp and Email!</div>
                     </div>
                   </div>
                 </div>

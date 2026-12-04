@@ -40,6 +40,9 @@ export interface IAdminSettings extends Document {
   seatCustomImages?: Record<string, string>;
   lockerCustomImages?: Record<string, string>;
   lockerCount?: number;
+  // QR Door Scanner Security Settings
+  doorQrCode?: string;
+  doorUnlockApiUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -68,7 +71,7 @@ const AdminSettingsSchema: Schema<IAdminSettings> = new Schema(
     heroHeadline: { type: String, default: "Your Space for Focus, Productivity & Success." },
     heroTagline: { type: String, default: "Welcome to Elite Study Zone" },
     heroWelcomeText: { type: String, default: "A peaceful, fully air-conditioned, distraction-free sanctuary designed for serious aspirants, students, and professionals in Ghatkopar West, Mumbai." },
-    topBannerText: { type: String, default: "📍 Amrut Nagar, Ghatkopar West • 24/7 Smart Keypad Access • Flexible Passes from ₹49/hr" },
+    topBannerText: { type: String, default: "📍 Amrut Nagar, Ghatkopar West • 24/7 QR Code Door Access • Flexible Passes from ₹49/hr" },
     heroImageUrl: { type: String, default: "/videos/center-entrance-poster.jpg" },
     galleryImages: { type: [String], default: ["/workstations/seat-09.jpg", "/workstations/seat-10.jpg", "/workstations/seat-14.jpg"] },
     hourlyRate: { type: Number, default: 49 },
@@ -84,6 +87,8 @@ const AdminSettingsSchema: Schema<IAdminSettings> = new Schema(
     seatCustomImages: { type: Map, of: String, default: {} },
     lockerCustomImages: { type: Map, of: String, default: {} },
     lockerCount: { type: Number, default: 15 },
+    doorQrCode: { type: String, default: "ESZ-DOOR-SDE7261100184", trim: true },
+    doorUnlockApiUrl: { type: String, default: "", trim: true },
   },
   {
     timestamps: true,

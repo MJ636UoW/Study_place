@@ -66,10 +66,10 @@ export default function AboutPage() {
               <div className="p-4 border border-ivory-300 rounded-lg bg-ivory-50/50">
                 <h3 className="font-bold text-sm text-charcoal-900 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-forest-700" />
-                  Smart Digital Keypad Door Access (Zero Biometric Friction)
+                  QR Code Smart Door Scanner Access
                 </h3>
                 <p className="text-xs text-charcoal-600 mt-1">
-                  Enter securely with your assigned 6-digit PIN (#XXXXXX) on the exterior keypad. To exit, simply press the green push-to-exit button inside.
+                  Once logged in and paid, your time-slot QR Door Scanner unlocks inside your dashboard. Scan the entrance machine QR during your booked window to enter; press the green push-to-exit button inside to exit.
                 </p>
               </div>
 

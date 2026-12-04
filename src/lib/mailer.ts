@@ -302,15 +302,15 @@ export async function sendBookingConfirmationEmail(params: {
           </div>
           <div class="content">
             <div style="text-align: center;">
-              <span class="badge">&check; Payment Successful &bull; Your Door Key Issued</span>
+              <span class="badge">&check; Payment Successful &bull; QR Door Scanner Active</span>
             </div>
             <h2 style="font-size: 20px; margin: 12px 0 6px 0; color: #0f172a; text-align: center;">Payment Confirmed & Workstation Allocated, ${name}!</h2>
             <p style="font-size: 13px; text-align: center; color: #64748b; margin-bottom: 24px;">Booking Reference: <strong>${bookingRef}</strong></p>
 
             <div class="pin-card">
-              <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">Your 6-Digit Door Keypad PIN</p>
-              <div style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #f59e0b; font-family: monospace; margin: 6px 0;">#${doorPin}</div>
-              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1;">Enter <strong>#${doorPin}</strong> on the digital touch keypad at the entrance door to unlock.</p>
+              <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">QR Code Door Access Enabled</p>
+              <div style="font-size: 24px; font-weight: 800; letter-spacing: 2px; color: #10b981; font-family: monospace; margin: 6px 0;">SCAN AT DOOR • #${doorPin}</div>
+              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1;">Log in at <strong>${siteUrl}/dashboard</strong> during your booked slot and tap <strong>Scan Door Machine QR</strong> to unlock entry.</p>
               <p style="margin: 4px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
             </div>
 
@@ -341,9 +341,9 @@ export async function sendBookingConfirmationEmail(params: {
               <a href="${siteUrl}/dashboard" style="display: inline-block; background-color: #0f172a; color: #ffffff !important; padding: 12px 28px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none;">View Workstation in Student Portal &rarr;</a>
             </div>
           </div>
-          <div class="footer">
+            <div class="footer">
             Elite Study Zone &bull; Amrut Nagar, Near Shreyas Cinema, Ghatkopar West, Mumbai 400086<br>
-            24/7 Smart Keypad Access &bull; Push-to-Exit &bull; Superfast Wi-Fi &bull; Air Conditioned<br>
+            24/7 QR Code Door Scanner Access &bull; Push-to-Exit &bull; Superfast Wi-Fi &bull; Air Conditioned<br>
             GST Reg: 27AASFE1892B1Z8 &bull; info@elitestudyzone.in &bull; +91 93246 89280
           </div>
         </div>
@@ -353,7 +353,7 @@ export async function sendBookingConfirmationEmail(params: {
 
   return sendEmail({
     to,
-    subject: `This is your door key, payment successful: ${seatLabel} (Access PIN: #${doorPin}) - Elite Study Zone`,
+    subject: `QR Door Access Activated: ${seatLabel} (Ref #${doorPin}) - Elite Study Zone`,
     html,
   });
 }

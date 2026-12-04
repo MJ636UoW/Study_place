@@ -361,7 +361,7 @@ export function RazorpayCheckoutModal({
                 1. The center administrator will confirm your UPI transfer in their bank statement.
               </p>
               <p>
-                2. Upon approval, your <strong>6-Digit Smart Door PIN</strong> will be generated and automatically sent to your <strong>WhatsApp</strong> and <strong>Email</strong>.
+                2. Upon approval, your <strong>Time-Slot QR Door Scanner</strong> will be activated on your dashboard and sent to your <strong>WhatsApp</strong> and <strong>Email</strong>.
               </p>
               <p>
                 3. You can track this booking anytime from your <strong>Student Portal Dashboard</strong>.

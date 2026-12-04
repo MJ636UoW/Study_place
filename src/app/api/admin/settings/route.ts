@@ -25,7 +25,7 @@ let cachedSettings = {
   heroHeadline: "Your Space for Focus, Productivity & Success.",
   heroTagline: "Welcome to Elite Study Zone",
   heroWelcomeText: "A peaceful, fully air-conditioned, distraction-free sanctuary designed for serious aspirants, students, and professionals in Ghatkopar West, Mumbai.",
-  topBannerText: "📍 Amrut Nagar, Ghatkopar West • 24/7 Smart Keypad Access • Flexible Passes from ₹49/hr",
+  topBannerText: "📍 Amrut Nagar, Ghatkopar West • 24/7 QR Code Door Access • Flexible Passes from ₹49/hr",
   heroImageUrl: "/videos/center-entrance-poster.jpg",
   galleryImages: ["/workstations/seat-09.jpg", "/workstations/seat-10.jpg", "/workstations/seat-14.jpg"],
   hourlyRate: 49,
@@ -41,6 +41,8 @@ let cachedSettings = {
   seatCustomImages: {} as Record<string, string>,
   lockerCustomImages: {} as Record<string, string>,
   lockerCount: 15,
+  doorQrCode: process.env.DOOR_MACHINE_QR_CODE || "ESZ-DOOR-SDE7261100184",
+  doorUnlockApiUrl: process.env.FITFAAT_DOOR_UNLOCK_URL || "",
 };
 
 export async function GET() {
@@ -89,6 +91,8 @@ export async function GET() {
           seatCustomImages: settings.seatCustomImages ? (settings.seatCustomImages instanceof Map ? Object.fromEntries(settings.seatCustomImages) : settings.seatCustomImages) : cachedSettings.seatCustomImages,
           lockerCustomImages: settings.lockerCustomImages ? (settings.lockerCustomImages instanceof Map ? Object.fromEntries(settings.lockerCustomImages) : settings.lockerCustomImages) : cachedSettings.lockerCustomImages,
           lockerCount: settings.lockerCount || cachedSettings.lockerCount,
+          doorQrCode: settings.doorQrCode || cachedSettings.doorQrCode,
+          doorUnlockApiUrl: settings.doorUnlockApiUrl || cachedSettings.doorUnlockApiUrl,
         },
       });
     }
@@ -147,6 +151,8 @@ export async function POST(req: NextRequest) {
       seatCustomImages,
       lockerCustomImages,
       lockerCount,
+      doorQrCode,
+      doorUnlockApiUrl,
     } = body;
 
     const mongoOk = await isMongoAvailable();
@@ -368,6 +374,18 @@ export async function POST(req: NextRequest) {
         if (settingsDoc) settingsDoc.lockerCount = cnt;
         cachedSettings.lockerCount = cnt;
       }
+    }
+
+    if (doorQrCode !== undefined) {
+      const val = String(doorQrCode).trim() || "ESZ-DOOR-SDE7261100184";
+      if (settingsDoc) settingsDoc.doorQrCode = val;
+      cachedSettings.doorQrCode = val;
+    }
+
+    if (doorUnlockApiUrl !== undefined) {
+      const val = String(doorUnlockApiUrl).trim();
+      if (settingsDoc) settingsDoc.doorUnlockApiUrl = val;
+      cachedSettings.doorUnlockApiUrl = val;
     }
 
     if (settingsDoc) {

@@ -508,7 +508,7 @@ function BookContent() {
             Student Login Required
           </h2>
           <p className="text-xs text-charcoal-700 font-sans leading-relaxed">
-            Please log in or register your student account first to book workstation seats and receive your smart door keypad PIN.
+            Please log in or register your student account first to book workstation seats and activate your time-slot QR Door Scanner access.
           </p>
         </div>
         <Link
@@ -786,7 +786,7 @@ function BookContent() {
             <p className="text-[11px] text-charcoal-600">
               {tenure === "one_visit" && "Valid for single focus session on chosen day."}
               {tenure === "week" && "7 consecutive days of dedicated desk access."}
-              {tenure === "month" && "30 continuous calendar days with smart keypad PIN."}
+              {tenure === "month" && "30 continuous calendar days with QR door scanner access."}
               {tenure === "weekend" && "8 weekend days (all Saturdays & Sundays across 4 weeks)."}
             </p>
           </div>
@@ -1174,7 +1174,7 @@ function BookContent() {
           setHoldResult(null);
         }}
         title="Review Workstation Reservation"
-        description="Verify reservation details before securing your workstation and keypad PIN."
+        description="Verify reservation details before securing your workstation and QR door scanner pass."
         footer={
           !holdResult && (
             <div className="flex items-center gap-3">
@@ -1225,7 +1225,7 @@ function BookContent() {
             </div>
 
             <p className="text-[11px] font-mono text-emerald-800 font-bold">
-              ✓ Instant payment activation: Your Door Keypad PIN will be activated and emailed immediately upon payment.
+              ✓ Time-slot QR activation: Your QR Door Scanner unlocks for your booked time period once payment is verified.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -1328,7 +1328,7 @@ function BookContent() {
             />
 
             <div className="p-3 border border-emerald-300 bg-emerald-50 text-[11px] font-sans text-emerald-900 rounded-lg">
-              ✨ Instant checkout via Google Pay, PhonePe, Paytm, or UPI QR code. Your Smart Door Keypad PIN is generated and delivered immediately via WhatsApp & Email upon payment. To exit, press the interior exit button.
+              ✨ Instant checkout via Google Pay, PhonePe, Paytm, or UPI QR code. Your QR Code Door Scanner access activates strictly for your booked time slot upon verification. To exit, press the interior exit button.
             </div>
           </form>
         )}
