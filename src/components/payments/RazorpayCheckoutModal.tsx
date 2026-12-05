@@ -15,12 +15,28 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
+
+export interface BookingCheckoutMeta {
+  seatId?: string;
+  lockerLabel?: string;
+  tierName?: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
+  startDate?: string;
+  endDate?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+}
 
 export interface RazorpayCheckoutProps {
   bookingRequestId: string;
   seatLabel: string;
   durationLabel: string;
   amountPaise: number;
+  bookingMeta?: BookingCheckoutMeta;
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (paymentId: string, passCode?: string) => void;
@@ -31,12 +47,14 @@ export function RazorpayCheckoutModal({
   seatLabel,
   durationLabel,
   amountPaise,
+  bookingMeta,
   isOpen,
   onClose,
   onSuccess,
 }: RazorpayCheckoutProps) {
-  const [selectedMethod, setSelectedMethod] = useState<"razorpay" | "qr">("qr");
+  const [selectedMethod, setSelectedMethod] = useState<"phonepe" | "razorpay" | "qr">("qr");
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [phonepeEnabled, setPhonepeEnabled] = useState(false);
   const [merchantUpiId, setMerchantUpiId] = useState("shettyvarun001@okhdfcbank");
   const [merchantUpiAlias, setMerchantUpiAlias] = useState("shettyvarun001@okicici");
   const [merchantName, setMerchantName] = useState("Varun Shetty");
@@ -60,13 +78,13 @@ export function RazorpayCheckoutModal({
         if (d?.upiIdAlias) setMerchantUpiAlias(d.upiIdAlias);
         if (d?.accountHolder) setMerchantName(d.accountHolder);
         if (d?.qrCodeUrl) setMerchantQrUrl(d.qrCodeUrl);
-        if (d?.razorpayEnabled && d?.razorpayKeyId) {
-          setRazorpayEnabled(true);
-          setSelectedMethod("razorpay");
-        } else {
-          setRazorpayEnabled(false);
-          setSelectedMethod("qr");
-        }
+        const rzpOk = Boolean(d?.razorpayEnabled && d?.razorpayKeyId);
+        const ppOk = Boolean(d?.phonepeEnabled);
+        setRazorpayEnabled(rzpOk);
+        setPhonepeEnabled(ppOk);
+        if (ppOk) setSelectedMethod("phonepe");
+        else if (rzpOk) setSelectedMethod("razorpay");
+        else setSelectedMethod("qr");
       })
       .catch(() => {});
   }, []);
@@ -78,9 +96,9 @@ export function RazorpayCheckoutModal({
       setErrorMessage(null);
       setSuccessInfo(null);
       setUtrNumber("");
-      setSelectedMethod(razorpayEnabled ? "razorpay" : "qr");
+      setSelectedMethod(phonepeEnabled ? "phonepe" : razorpayEnabled ? "razorpay" : "qr");
     }
-  }, [isOpen, razorpayEnabled]);
+  }, [isOpen, razorpayEnabled, phonepeEnabled]);
 
   const amountRupeesNumber = amountPaise / 100;
   const amountRupeesFormatted = amountRupeesNumber.toLocaleString("en-IN", {
@@ -88,6 +106,38 @@ export function RazorpayCheckoutModal({
     minimumFractionDigits: 2,
   });
   const amountRupeesClean = amountRupeesNumber.toFixed(2);
+  const liveUpiQrPayload = `upi://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${encodeURIComponent((merchantName || "Elite Study Zone").trim())}&am=${amountRupeesClean}&cu=INR&tn=${encodeURIComponent(`Booking ${bookingRequestId}`.slice(0, 28))}`;
+  const useUploadedQrImage = Boolean(
+    merchantQrUrl &&
+      (merchantQrUrl !== "/upi-qr.jpg" || merchantUpiId.trim().toLowerCase() === "shettyvarun001@okhdfcbank")
+  );
+
+  // Launch Official PhonePe Business Payment Gateway API
+  const handleOpenPhonePe = async () => {
+    setFlowStep("verifying");
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch("/api/payments/phonepe/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingRef: bookingRequestId,
+          amountPaise,
+          seatLabel,
+          ...bookingMeta,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.redirectUrl) {
+        throw new Error(data.message || "Unable to initiate PhonePe Payment Gateway.");
+      }
+      window.location.href = data.redirectUrl;
+    } catch (err: unknown) {
+      setFlowStep("select");
+      setErrorMessage(err instanceof Error ? err.message : "PhonePe checkout initialization failed.");
+    }
+  };
 
   // Launch Official Razorpay Standard Checkout (Supports GPay/PhonePe Merchant UPI Intent, Cards & NetBanking)
   const handleOpenRazorpay = async () => {
@@ -377,33 +427,86 @@ export function RazorpayCheckoutModal({
             </div>
 
             {/* Tab Navigation */}
-            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl text-xs font-semibold text-charcoal-600">
+            <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-xl text-[11px] font-semibold text-charcoal-600">
+              <button
+                type="button"
+                onClick={() => setSelectedMethod("phonepe")}
+                className={`py-2 px-2 rounded-lg transition-all flex items-center justify-center gap-1 ${
+                  selectedMethod === "phonepe"
+                    ? "bg-white text-purple-900 shadow-sm font-bold"
+                    : "hover:text-charcoal-900"
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5 text-purple-700" />
+                <span>PhonePe API{phonepeEnabled ? " • Live" : ""}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setSelectedMethod("razorpay")}
-                className={`py-2 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                className={`py-2 px-2 rounded-lg transition-all flex items-center justify-center gap-1 ${
                   selectedMethod === "razorpay"
                     ? "bg-white text-forest-900 shadow-sm font-bold"
                     : "hover:text-charcoal-900"
                 }`}
               >
                 <CreditCard className="w-3.5 h-3.5 text-forest-700" />
-                <span>Razorpay Gateway {razorpayEnabled ? "• Live" : ""}</span>
+                <span>Razorpay{razorpayEnabled ? " • Live" : ""}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSelectedMethod("qr")}
-                className={`py-2 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                className={`py-2 px-2 rounded-lg transition-all flex items-center justify-center gap-1 ${
                   selectedMethod === "qr"
                     ? "bg-white text-forest-900 shadow-sm font-bold"
                     : "hover:text-charcoal-900"
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5 text-forest-700" />
-                <span>Scan UPI QR / UPI ID</span>
+                <span>UPI QR / ID</span>
               </button>
             </div>
+
+            {/* METHOD 0: PHONEPE BUSINESS PAYMENT GATEWAY API */}
+            {selectedMethod === "phonepe" && (
+              <div className="p-5 bg-purple-50/60 border border-purple-200 rounded-2xl space-y-4 text-center">
+                <div className="w-12 h-12 rounded-full bg-purple-700 text-white flex items-center justify-center mx-auto font-bold text-lg shadow">
+                  पे
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-sans text-base font-extrabold text-charcoal-900">
+                    PhonePe Official Merchant Gateway
+                  </h3>
+                  <p className="text-xs text-charcoal-600 max-w-sm mx-auto leading-relaxed">
+                    {phonepeEnabled
+                      ? "Pay via PhonePe, Google Pay, Paytm, or UPI without P2P security blocks. Once paid, your Personal Door QR is emailed and shown in your Dashboard automatically!"
+                      : "PhonePe Merchant ID & Salt Key are not saved in Admin Settings yet. Add them in /admin → Settings, or pay via the UPI QR / ID tab now."}
+                  </p>
+                </div>
+
+                {phonepeEnabled ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={handleOpenPhonePe}
+                    className="w-full py-3 bg-[#5f259f] hover:bg-purple-800 text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>Pay ₹{amountRupeesFormatted} via PhonePe Gateway →</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => setSelectedMethod("qr")}
+                    className="w-full py-2.5 bg-forest-900 text-white font-bold text-xs rounded-xl"
+                  >
+                    Pay via UPI QR / Copy UPI ID Now →
+                  </Button>
+                )}
+              </div>
+            )}
 
             {/* METHOD 1: OFFICIAL RAZORPAY GATEWAY (NO P2P SECURITY DECLINE!) */}
             {selectedMethod === "razorpay" && (
@@ -452,26 +555,32 @@ export function RazorpayCheckoutModal({
                   Scan QR or Copy UPI ID to Pay <span className="text-forest-800 font-extrabold text-sm">₹{amountRupeesFormatted}</span>
                 </div>
 
-                {/* Official Google Pay QR Code Display */}
+                {/* Official UPI QR Code Display (Synced with Active UPI ID) */}
                 <div className="p-2.5 bg-white border-2 border-forest-600 rounded-2xl inline-block shadow-md max-w-[240px]">
-                  <img
-                    src={merchantQrUrl || "/upi-qr.jpg"}
-                    alt="Official UPI QR Code"
-                    className="w-48 h-48 mx-auto object-contain rounded-xl"
-                  />
+                  {useUploadedQrImage ? (
+                    <img
+                      src={merchantQrUrl}
+                      alt="Official UPI QR Code"
+                      className="w-48 h-48 mx-auto object-contain rounded-xl"
+                    />
+                  ) : (
+                    <QrCodeSvg value={liveUpiQrPayload} size={192} />
+                  )}
                 </div>
 
-                <div className="flex justify-center gap-2">
-                  <a
-                    href={merchantQrUrl || "/upi-qr.jpg"}
-                    download="elite-study-zone-upi-qr.jpg"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-1.5 bg-white border border-charcoal-300 rounded-lg text-[11px] font-bold text-charcoal-800 hover:bg-slate-100"
-                  >
-                    Save QR for GPay/PhonePe Gallery
-                  </a>
-                </div>
+                {useUploadedQrImage && (
+                  <div className="flex justify-center gap-2">
+                    <a
+                      href={merchantQrUrl}
+                      download="elite-study-zone-upi-qr.jpg"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 bg-white border border-charcoal-300 rounded-lg text-[11px] font-bold text-charcoal-800 hover:bg-slate-100"
+                    >
+                      Save QR for GPay/PhonePe Gallery
+                    </a>
+                  </div>
+                )}
 
                 <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-950 font-sans text-left">
                   <strong>Paying on the same phone?</strong> Save the QR above and use <em>Scan from Gallery</em> inside GPay/PhonePe, or copy the UPI ID below into <em>Pay UPI ID</em> (browsers block direct app-launch links for personal UPI accounts).

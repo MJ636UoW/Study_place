@@ -15,6 +15,10 @@ let cachedSettings = {
   centerPhone: "+91 98753 59327",
   razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || "",
+  phonepeMerchantId: process.env.PHONEPE_MERCHANT_ID || "",
+  phonepeSaltKey: process.env.PHONEPE_SALT_KEY || "",
+  phonepeSaltIndex: process.env.PHONEPE_SALT_INDEX || "1",
+  phonepeEnv: (process.env.PHONEPE_ENV === "UAT" ? "UAT" : "PROD") as "PROD" | "UAT",
   gmailUser: process.env.GMAIL_USER || "",
   gmailAppPass: process.env.GMAIL_APP_PASS || "",
   googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
@@ -65,6 +69,10 @@ export async function GET() {
           centerPhone: settings.centerPhone,
           razorpayKeyId: settings.razorpayKeyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
           razorpayKeySecret: settings.razorpayKeySecret ? "••••••••" : "",
+          phonepeMerchantId: settings.phonepeMerchantId || process.env.PHONEPE_MERCHANT_ID || "",
+          phonepeSaltKey: settings.phonepeSaltKey ? "••••••••" : "",
+          phonepeSaltIndex: settings.phonepeSaltIndex || process.env.PHONEPE_SALT_INDEX || "1",
+          phonepeEnv: settings.phonepeEnv || (process.env.PHONEPE_ENV === "UAT" ? "UAT" : "PROD"),
           gmailUser: settings.gmailUser || process.env.GMAIL_USER || "",
           gmailAppPass: settings.gmailAppPass ? "••••••••" : "",
           googleClientId: settings.googleClientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
@@ -125,6 +133,10 @@ export async function POST(req: NextRequest) {
       centerPhone,
       razorpayKeyId,
       razorpayKeySecret,
+      phonepeMerchantId,
+      phonepeSaltKey,
+      phonepeSaltIndex,
+      phonepeEnv,
       gmailUser,
       gmailAppPass,
       googleClientId,
@@ -224,6 +236,27 @@ export async function POST(req: NextRequest) {
     if (razorpayKeySecret !== undefined && razorpayKeySecret && !razorpayKeySecret.includes("••")) {
       if (settingsDoc) settingsDoc.razorpayKeySecret = razorpayKeySecret.trim();
       cachedSettings.razorpayKeySecret = razorpayKeySecret.trim();
+    }
+
+    if (phonepeMerchantId !== undefined) {
+      if (settingsDoc) settingsDoc.phonepeMerchantId = phonepeMerchantId.trim();
+      cachedSettings.phonepeMerchantId = phonepeMerchantId.trim();
+    }
+
+    if (phonepeSaltKey !== undefined && phonepeSaltKey && !phonepeSaltKey.includes("••")) {
+      if (settingsDoc) settingsDoc.phonepeSaltKey = phonepeSaltKey.trim();
+      cachedSettings.phonepeSaltKey = phonepeSaltKey.trim();
+    }
+
+    if (phonepeSaltIndex !== undefined) {
+      const idx = String(phonepeSaltIndex).trim() || "1";
+      if (settingsDoc) settingsDoc.phonepeSaltIndex = idx;
+      cachedSettings.phonepeSaltIndex = idx;
+    }
+
+    if (phonepeEnv === "PROD" || phonepeEnv === "UAT") {
+      if (settingsDoc) settingsDoc.phonepeEnv = phonepeEnv;
+      cachedSettings.phonepeEnv = phonepeEnv;
     }
 
     if (gmailUser !== undefined) {

@@ -11,6 +11,10 @@ export interface IAdminSettings extends Document {
   centerPhone: string;
   razorpayKeyId?: string;
   razorpayKeySecret?: string;
+  phonepeMerchantId?: string;
+  phonepeSaltKey?: string;
+  phonepeSaltIndex?: string;
+  phonepeEnv?: "PROD" | "UAT";
   gmailUser?: string;
   gmailAppPass?: string;
   googleClientId?: string;
@@ -59,6 +63,10 @@ const AdminSettingsSchema: Schema<IAdminSettings> = new Schema(
     centerPhone: { type: String, default: "+91 93246 89280", trim: true },
     razorpayKeyId: { type: String, default: "", trim: true },
     razorpayKeySecret: { type: String, default: "", trim: true },
+    phonepeMerchantId: { type: String, default: "", trim: true },
+    phonepeSaltKey: { type: String, default: "", trim: true },
+    phonepeSaltIndex: { type: String, default: "1", trim: true },
+    phonepeEnv: { type: String, enum: ["PROD", "UAT"], default: "PROD" },
     gmailUser: { type: String, default: "", trim: true },
     gmailAppPass: { type: String, default: "", trim: true },
     googleClientId: { type: String, default: "", trim: true },

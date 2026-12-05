@@ -1340,6 +1340,19 @@ function BookContent() {
         seatLabel={selectedSeat ? `${selectedSeat.seatNumber} (${selectedSeat.name})` : "Desk"}
         durationLabel={`${tenure.toUpperCase()} • ${currentShift.name}`}
         amountPaise={(holdResult?.totalPrice || totalPayableAmount) * 100}
+        bookingMeta={{
+          seatId: selectedSeat?.id || "desk-04",
+          lockerLabel: withLocker ? selectedLocker.label : "None",
+          tierName: `${tenure.toUpperCase()} Plan (${currentShift.name})`,
+          hours: dailyHours,
+          startHour,
+          dailySlot: timeSlotLabel,
+          startDate,
+          endDate: calculatedEndDate,
+          name: guestName,
+          email: guestEmail,
+          phone: guestPhone,
+        }}
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
         onSuccess={async (paymentId, passCode) => {

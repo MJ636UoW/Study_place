@@ -222,42 +222,44 @@ export function QrDoorScanner({
         ) : (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-mono font-bold">
             <Clock className="w-4 h-4 text-amber-700" />
-            QR Locked Outside Booked Slot
+            Scheduled Pass • Valid Only: {windowStatus?.windowLabel} IST
           </span>
         )}
       </div>
 
-      {isActiveNow ? (
-        <div className="p-3 bg-white border border-forest-300 rounded-xl inline-flex items-center gap-4 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setFullScreenQrOpen(true)}
-            className="shrink-0 p-1.5 bg-white rounded-lg border border-ivory-200 hover:border-emerald-500 transition-colors"
-            title="Tap to enlarge QR for door scanner"
-          >
-            <QrCodeSvg value={studentPassPayload} size={112} />
-          </button>
-          <div className="space-y-1.5 text-left">
-            <div className="text-xs font-serif font-bold text-charcoal-900">
-              {customerName || "Verified Scholar"} • {approvedReservation.seatLabel}
-            </div>
-            <div className="text-[11px] font-mono text-emerald-800 font-bold">
-              {windowStatus?.windowLabel}
-            </div>
-            <p className="text-[11px] text-charcoal-600 font-sans leading-snug">
-              Show this QR code to the entrance door scanner machine to unlock entry.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-0.5">
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setFullScreenQrOpen(true)}
-                className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Full-Screen Door QR</span>
-              </Button>
+      <div className="p-3 bg-white border border-forest-300 rounded-xl inline-flex items-center gap-4 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setFullScreenQrOpen(true)}
+          className="shrink-0 p-1.5 bg-white rounded-lg border border-ivory-200 hover:border-emerald-500 transition-colors"
+          title="Tap to enlarge QR for door scanner"
+        >
+          <QrCodeSvg value={studentPassPayload} size={112} />
+        </button>
+        <div className="space-y-1.5 text-left">
+          <div className="text-xs font-serif font-bold text-charcoal-900">
+            {customerName || "Verified Scholar"} • {approvedReservation.seatLabel}
+          </div>
+          <div className={`text-[11px] font-mono font-bold ${isActiveNow ? "text-emerald-800" : "text-amber-800"}`}>
+            {windowStatus?.windowLabel} IST
+          </div>
+          <p className="text-[11px] text-charcoal-600 font-sans leading-snug">
+            {isActiveNow
+              ? "Show this personal QR code to the door machine scanner to unlock entry now."
+              : windowStatus?.reason || "Show this QR code to the door machine during your booked slot to unlock entry."}
+          </p>
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setFullScreenQrOpen(true)}
+              className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>Full-Screen Door QR</span>
+            </Button>
+            {isActiveNow && (
               <Button
                 type="button"
                 variant="outline"
@@ -268,22 +270,12 @@ export function QrDoorScanner({
                 <Camera className="w-3.5 h-3.5" />
                 <span>Scan Machine QR</span>
               </Button>
-            </div>
+            )}
           </div>
         </div>
-      ) : (
-        <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-1">
-          <div className="text-xs font-mono font-bold text-amber-950 flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5" />
-            <span>QR Hidden Until Active Window: {windowStatus?.windowLabel}</span>
-          </div>
-          <p className="text-xs text-amber-900 font-sans">
-            {windowStatus?.reason || "Your unique door QR activates automatically during your booked time slot."}
-          </p>
-        </div>
-      )}
+      </div>
 
-      {fullScreenQrOpen && isActiveNow && (
+      {fullScreenQrOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4"
           onClick={() => setFullScreenQrOpen(false)}
@@ -313,6 +305,11 @@ export function QrDoorScanner({
               <div className="text-forest-800 font-bold">{approvedReservation.bookingRef}</div>
               <div>{approvedReservation.seatLabel}</div>
               <div className="text-emerald-700 font-bold">{windowStatus?.windowLabel} IST</div>
+              {!isActiveNow && (
+                <div className="text-[11px] text-amber-800 pt-1">
+                  Door unlocks only during your active slot window.
+                </div>
+              )}
             </div>
           </div>
         </div>

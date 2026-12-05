@@ -48,11 +48,20 @@ async function getTransporter(): Promise<{ transporter: Transporter | null; send
       const dbUser = settings?.gmailUser?.trim();
       const dbPass = settings?.gmailAppPass?.trim()?.replace(/\s+/g, "");
       if (dbUser && dbPass) {
+        const isGmail = dbUser.toLowerCase().endsWith("@gmail.com");
         return {
-          transporter: nodemailer.createTransport({
-            service: "gmail",
-            auth: { user: dbUser, pass: dbPass },
-          }),
+          transporter: isGmail
+            ? nodemailer.createTransport({
+                service: "gmail",
+                auth: { user: dbUser, pass: dbPass },
+              })
+            : nodemailer.createTransport({
+                host: "smtp.hostinger.com",
+                port: 465,
+                secure: true,
+                auth: { user: dbUser, pass: dbPass },
+                tls: { rejectUnauthorized: false },
+              }),
           senderEmail: dbUser,
         };
       }
