@@ -19,6 +19,7 @@ let cachedSettings = {
   phonepeSaltKey: process.env.PHONEPE_SALT_KEY || "",
   phonepeSaltIndex: process.env.PHONEPE_SALT_INDEX || "1",
   phonepeEnv: (process.env.PHONEPE_ENV === "UAT" ? "UAT" : "PROD") as "PROD" | "UAT",
+  phonepeApiVersion: (process.env.PHONEPE_API_VERSION === "V1" ? "V1" : "V2") as "V1" | "V2",
   gmailUser: process.env.GMAIL_USER || "",
   gmailAppPass: process.env.GMAIL_APP_PASS || "",
   googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
@@ -73,6 +74,7 @@ export async function GET() {
           phonepeSaltKey: settings.phonepeSaltKey ? "••••••••" : "",
           phonepeSaltIndex: settings.phonepeSaltIndex || process.env.PHONEPE_SALT_INDEX || "1",
           phonepeEnv: settings.phonepeEnv || (process.env.PHONEPE_ENV === "UAT" ? "UAT" : "PROD"),
+          phonepeApiVersion: settings.phonepeApiVersion || (process.env.PHONEPE_API_VERSION === "V1" ? "V1" : "V2"),
           gmailUser: settings.gmailUser || process.env.GMAIL_USER || "",
           gmailAppPass: settings.gmailAppPass ? "••••••••" : "",
           googleClientId: settings.googleClientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
@@ -137,6 +139,7 @@ export async function POST(req: NextRequest) {
       phonepeSaltKey,
       phonepeSaltIndex,
       phonepeEnv,
+      phonepeApiVersion,
       gmailUser,
       gmailAppPass,
       googleClientId,
@@ -257,6 +260,11 @@ export async function POST(req: NextRequest) {
     if (phonepeEnv === "PROD" || phonepeEnv === "UAT") {
       if (settingsDoc) settingsDoc.phonepeEnv = phonepeEnv;
       cachedSettings.phonepeEnv = phonepeEnv;
+    }
+
+    if (phonepeApiVersion === "V1" || phonepeApiVersion === "V2") {
+      if (settingsDoc) settingsDoc.phonepeApiVersion = phonepeApiVersion;
+      cachedSettings.phonepeApiVersion = phonepeApiVersion;
     }
 
     if (gmailUser !== undefined) {

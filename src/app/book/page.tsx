@@ -523,6 +523,14 @@ function BookContent() {
 
   return (
     <div className="w-full py-10 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10">
+      {searchParams.get("payment_error") && (
+        <div className="p-4 bg-rose-50 border border-rose-300 rounded-xl text-rose-950 text-xs sm:text-sm font-sans flex items-center gap-2.5 shadow-sm">
+          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+          <span>
+            <strong>Payment Not Completed:</strong> Your PhonePe / gateway payment was cancelled or failed. No Door QR Pass was generated—please select your slot and try again.
+          </span>
+        </div>
+      )}
       {/* =========================================================================
           HEADER: THE STEP FLOW
           ========================================================================= */}

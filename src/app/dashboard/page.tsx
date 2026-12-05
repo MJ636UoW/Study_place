@@ -99,6 +99,7 @@ export default function DashboardPage() {
   const [allocatedHours, setAllocatedHours] = useState(0);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState(false);
   const [autoOpenScanner, setAutoOpenScanner] = useState(false);
+  const [justPaidBanner, setJustPaidBanner] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -109,6 +110,9 @@ export default function DashboardPage() {
       }
       if (params.get("scan") === "1") {
         setAutoOpenScanner(true);
+      }
+      if (params.get("paid") === "1") {
+        setJustPaidBanner(true);
       }
 
       // Fetch live student profile from MongoDB auth API
@@ -419,6 +423,14 @@ export default function DashboardPage() {
 
   return (
     <div className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
+      {justPaidBanner && (
+        <div className="p-4 bg-emerald-50 border-2 border-emerald-400 rounded-xl text-emerald-950 text-xs sm:text-sm font-sans flex items-center gap-3 shadow-sm">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>
+            <strong>Payment Confirmed!</strong> Your booking is approved and your personal time-slot Door QR Code is ready below (and sent to your email).
+          </span>
+        </div>
+      )}
       {/* Honest Configuration Notice Banner */}
       <ConfigurationBanner />
 

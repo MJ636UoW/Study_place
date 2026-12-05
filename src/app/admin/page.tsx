@@ -237,6 +237,7 @@ export default function AdminPage() {
   const [phonepeSaltKeyInput, setPhonepeSaltKeyInput] = useState("");
   const [phonepeSaltIndexInput, setPhonepeSaltIndexInput] = useState("1");
   const [phonepeEnvInput, setPhonepeEnvInput] = useState<"PROD" | "UAT">("PROD");
+  const [phonepeApiVersionInput, setPhonepeApiVersionInput] = useState<"V1" | "V2">("V2");
   const [gmailUserInput, setGmailUserInput] = useState("");
   const [gmailAppPassInput, setGmailAppPassInput] = useState("");
   const [googleClientIdInput, setGoogleClientIdInput] = useState("");
@@ -340,6 +341,7 @@ export default function AdminPage() {
           if (s.phonepeSaltKey) setPhonepeSaltKeyInput(s.phonepeSaltKey);
           if (s.phonepeSaltIndex) setPhonepeSaltIndexInput(s.phonepeSaltIndex);
           if (s.phonepeEnv === "UAT" || s.phonepeEnv === "PROD") setPhonepeEnvInput(s.phonepeEnv);
+          if (s.phonepeApiVersion === "V1" || s.phonepeApiVersion === "V2") setPhonepeApiVersionInput(s.phonepeApiVersion);
           if (s.gmailUser) setGmailUserInput(s.gmailUser);
           if (s.gmailAppPass) setGmailAppPassInput(s.gmailAppPass);
           if (s.googleClientId) setGoogleClientIdInput(s.googleClientId);
@@ -409,6 +411,7 @@ export default function AdminPage() {
           phonepeSaltKey: phonepeSaltKeyInput,
           phonepeSaltIndex: phonepeSaltIndexInput,
           phonepeEnv: phonepeEnvInput,
+          phonepeApiVersion: phonepeApiVersionInput,
           gmailUser: gmailUserInput,
           gmailAppPass: gmailAppPassInput,
           googleClientId: googleClientIdInput,
@@ -2282,44 +2285,21 @@ export default function AdminPage() {
                   <div className="pt-3 border-t border-charcoal-200/80 space-y-2">
                     <div className="font-bold text-xs text-purple-950 flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5 text-purple-700" />
-                      <span>PhonePe Business Payment Gateway API (PG v1)</span>
+                      <span>PhonePe Business Payment Gateway API (v2 OAuth &amp; v1)</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-charcoal-700 mb-1">
-                          PhonePe Merchant ID
+                          PhonePe API Version
                         </label>
-                        <input
-                          type="text"
-                          value={phonepeMerchantIdInput}
-                          onChange={(e) => setPhonepeMerchantIdInput(e.target.value)}
-                          placeholder="e.g. M22..."
-                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-purple-600"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
-                          PhonePe Salt Key
-                        </label>
-                        <input
-                          type="password"
-                          value={phonepeSaltKeyInput}
-                          onChange={(e) => setPhonepeSaltKeyInput(e.target.value)}
-                          placeholder="••••••••"
-                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-purple-600"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
-                          Salt Index
-                        </label>
-                        <input
-                          type="text"
-                          value={phonepeSaltIndexInput}
-                          onChange={(e) => setPhonepeSaltIndexInput(e.target.value)}
-                          placeholder="1"
-                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-purple-600"
-                        />
+                        <select
+                          value={phonepeApiVersionInput}
+                          onChange={(e) => setPhonepeApiVersionInput(e.target.value === "V1" ? "V1" : "V2")}
+                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono bg-white focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        >
+                          <option value="V2">v2 Standard Checkout (Client ID &amp; Secret)</option>
+                          <option value="V1">v1 Legacy PG (Merchant ID &amp; Salt Key)</option>
+                        </select>
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-charcoal-700 mb-1">
@@ -2334,9 +2314,45 @@ export default function AdminPage() {
                           <option value="UAT">Sandbox / UAT Test</option>
                         </select>
                       </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
+                          {phonepeApiVersionInput === "V2" ? "PhonePe Client ID" : "PhonePe Merchant ID"}
+                        </label>
+                        <input
+                          type="text"
+                          value={phonepeMerchantIdInput}
+                          onChange={(e) => setPhonepeMerchantIdInput(e.target.value)}
+                          placeholder={phonepeApiVersionInput === "V2" ? "e.g. SU25..." : "e.g. M22..."}
+                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
+                          {phonepeApiVersionInput === "V2" ? "PhonePe Client Secret" : "PhonePe Salt Key"}
+                        </label>
+                        <input
+                          type="password"
+                          value={phonepeSaltKeyInput}
+                          onChange={(e) => setPhonepeSaltKeyInput(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
+                          {phonepeApiVersionInput === "V2" ? "Client Version" : "Salt Index"}
+                        </label>
+                        <input
+                          type="text"
+                          value={phonepeSaltIndexInput}
+                          onChange={(e) => setPhonepeSaltIndexInput(e.target.value)}
+                          placeholder="1"
+                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        />
+                      </div>
                     </div>
                     <p className="text-[10px] text-charcoal-500">
-                      Save your PhonePe Merchant ID &amp; Salt Key from PhonePe Business Dashboard to enable instant 1-click PhonePe API checkout + auto QR delivery.
+                      Save your PhonePe Business credentials (v2 Client ID/Secret or v1 Merchant ID/Salt Key) to enable Zomato-style 1-click Pay by PhonePe + automatic QR issuance after payment.
                     </p>
                   </div>
 

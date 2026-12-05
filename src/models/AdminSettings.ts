@@ -15,6 +15,7 @@ export interface IAdminSettings extends Document {
   phonepeSaltKey?: string;
   phonepeSaltIndex?: string;
   phonepeEnv?: "PROD" | "UAT";
+  phonepeApiVersion?: "V1" | "V2";
   gmailUser?: string;
   gmailAppPass?: string;
   googleClientId?: string;
@@ -67,6 +68,7 @@ const AdminSettingsSchema: Schema<IAdminSettings> = new Schema(
     phonepeSaltKey: { type: String, default: "", trim: true },
     phonepeSaltIndex: { type: String, default: "1", trim: true },
     phonepeEnv: { type: String, enum: ["PROD", "UAT"], default: "PROD" },
+    phonepeApiVersion: { type: String, enum: ["V1", "V2"], default: "V2" },
     gmailUser: { type: String, default: "", trim: true },
     gmailAppPass: { type: String, default: "", trim: true },
     googleClientId: { type: String, default: "", trim: true },
