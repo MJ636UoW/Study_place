@@ -1354,6 +1354,7 @@ function BookContent() {
           }
 
           try {
+            const isInstantGateway = Boolean(paymentId && !paymentId.startsWith("upi_utr_"));
             const cleanUtr = paymentId ? paymentId.replace("upi_utr_", "") : "";
             const newBooking = {
               id: holdResult?.holdRef || `BK-${Date.now()}`,
@@ -1367,13 +1368,13 @@ function BookContent() {
               endDate: calculatedEndDate,
               startHour: startHour,
               dailySlot: timeSlotLabel,
-              requestStatus: "pending_approval",
-              paymentStatus: "awaiting_verification",
-              utrNumber: cleanUtr,
+              requestStatus: isInstantGateway ? "approved" : "pending_approval",
+              paymentStatus: isInstantGateway ? "paid" : "awaiting_verification",
+              utrNumber: isInstantGateway ? "" : cleanUtr,
               totalPricePaise: (holdResult?.totalPrice || totalPayableAmount) * 100,
               totalPriceRupees: `${holdResult?.totalPrice || totalPayableAmount}.00`,
-              passCode: "Pending Admin Approval",
-              doorPin: "Pending Admin Approval",
+              passCode: isInstantGateway ? (passCode || holdResult?.holdRef || "CONFIRMED") : "Pending Admin Approval",
+              doorPin: isInstantGateway ? (passCode || holdResult?.holdRef || "CONFIRMED") : "Pending Admin Approval",
               name: guestName,
               email: guestEmail,
               phone: guestPhone,
@@ -1393,7 +1394,9 @@ function BookContent() {
             console.error("Failed to save booking:", e);
           }
 
-          window.location.href = "/dashboard?tab=residencies";
+          window.location.href = paymentId && !paymentId.startsWith("upi_utr_")
+            ? "/dashboard?tab=profile"
+            : "/dashboard?tab=residencies";
         }}
       />
 

@@ -54,6 +54,54 @@ export interface RazorpayRefundResult {
 }
 
 export class RazorpayClient {
+  public static isValidKeyPair(keyId?: string, keySecret?: string): boolean {
+    const id = (keyId || "").trim();
+    const secret = (keySecret || "").trim();
+    return (
+      (id.startsWith("rzp_live_") || id.startsWith("rzp_test_")) &&
+      secret.length > 10 &&
+      !id.includes("placeholder") &&
+      !id.includes("demo") &&
+      !secret.includes("placeholder") &&
+      !secret.includes("demo")
+    );
+  }
+
+  public static async getActiveCredentials(): Promise<{
+    keyId: string;
+    keySecret: string;
+    webhookSecret: string;
+    isConfigured: boolean;
+  }> {
+    let keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+    let keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || "whsec_sanctuary_test_secret";
+
+    try {
+      const { isMongoAvailable } = await import("@/lib/hybridDb");
+      if (await isMongoAvailable()) {
+        const { AdminSettings } = await import("@/models/AdminSettings");
+        const settings = await AdminSettings.findOne().select("razorpayKeyId razorpayKeySecret").lean();
+        if (settings?.razorpayKeyId && !settings.razorpayKeyId.includes("placeholder")) {
+          keyId = settings.razorpayKeyId.trim();
+        }
+        if (settings?.razorpayKeySecret && !settings.razorpayKeySecret.includes("••")) {
+          keySecret = settings.razorpayKeySecret.trim();
+        }
+      }
+    } catch {
+      // Fallback to env credentials
+    }
+
+    const isConfigured = this.isValidKeyPair(keyId, keySecret);
+    return {
+      keyId: keyId || "rzp_test_sanctuary_demo",
+      keySecret: keySecret || "rzp_test_secret_sanctuary_demo",
+      webhookSecret,
+      isConfigured,
+    };
+  }
+
   private static getKeyId(): string {
     return process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_sanctuary_demo";
   }
@@ -67,14 +115,7 @@ export class RazorpayClient {
   }
 
   public static isConfigured(): boolean {
-    const keyId = this.getKeyId();
-    const keySecret = this.getKeySecret();
-    return (
-      keyId.startsWith("rzp_test_") &&
-      keySecret.trim().length > 10 &&
-      !keyId.includes("placeholder") &&
-      !keyId.includes("demo")
-    );
+    return this.isValidKeyPair(this.getKeyId(), this.getKeySecret());
   }
 
   /**
@@ -103,9 +144,10 @@ export class RazorpayClient {
     notes?: Record<string, string>;
   }): Promise<RazorpayOrderResult> {
     const currency = options.currency || "INR";
+    const creds = await this.getActiveCredentials();
 
-    if (this.isConfigured()) {
-      const auth = Buffer.from(`${this.getKeyId()}:${this.getKeySecret()}`).toString("base64");
+    if (creds.isConfigured) {
+      const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString("base64");
       const res = await fetch("https://api.razorpay.com/v1/orders", {
         method: "POST",
         headers: {
@@ -146,9 +188,33 @@ export class RazorpayClient {
   }
 
   /**
-   * 2. Verify Razorpay Checkout Signature server-side
+   * 2. Verify Razorpay Checkout Signature server-side (using DB or env secret)
    * Formula: hmac_sha256(order_id + "|" + razorpay_payment_id, secret) == razorpay_signature
    */
+  public static async verifyPaymentSignatureAsync(params: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }): Promise<boolean> {
+    const { orderId, paymentId, signature } = params;
+    if (!orderId || !paymentId || !signature) return false;
+
+    const creds = await this.getActiveCredentials();
+    const expectedSignature = crypto
+      .createHmac("sha256", creds.keySecret)
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex");
+
+    try {
+      return crypto.timingSafeEqual(
+        Buffer.from(expectedSignature, "utf-8"),
+        Buffer.from(signature, "utf-8")
+      );
+    } catch {
+      return false;
+    }
+  }
+
   public static verifyPaymentSignature(params: {
     orderId: string;
     paymentId: string;

@@ -8,15 +8,9 @@ import {
   CheckCircle2,
   RefreshCw,
   QrCode,
-  Smartphone,
-  Building,
-  KeyRound,
   Copy,
   Check,
-  ExternalLink,
-  ArrowRight,
   Zap,
-  Lock,
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -41,7 +35,8 @@ export function RazorpayCheckoutModal({
   onClose,
   onSuccess,
 }: RazorpayCheckoutProps) {
-  const [selectedMethod, setSelectedMethod] = useState<"qr" | "upi_apps">("qr");
+  const [selectedMethod, setSelectedMethod] = useState<"razorpay" | "qr">("qr");
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [merchantUpiId, setMerchantUpiId] = useState("shettyvarun001@okhdfcbank");
   const [merchantUpiAlias, setMerchantUpiAlias] = useState("shettyvarun001@okicici");
   const [merchantName, setMerchantName] = useState("Varun Shetty");
@@ -49,13 +44,12 @@ export function RazorpayCheckoutModal({
   
   // Payment Flow Steps: 'select' -> 'awaiting_payment' -> 'verifying' -> 'success'
   const [flowStep, setFlowStep] = useState<"select" | "awaiting_payment" | "verifying" | "success">("select");
-  const [activeApp, setActiveApp] = useState<"phonepe" | "gpay" | "paytm" | "any" | "qr">("gpay");
   const [utrNumber, setUtrNumber] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successInfo, setSuccessInfo] = useState<{ paymentId: string; passCode?: string } | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{ paymentId: string; passCode?: string; isInstant?: boolean } | null>(null);
   
-  const [copiedPass, setCopiedPass] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [copiedAmt, setCopiedAmt] = useState(false);
 
   // Fetch payment config on mount
   useEffect(() => {
@@ -66,6 +60,13 @@ export function RazorpayCheckoutModal({
         if (d?.upiIdAlias) setMerchantUpiAlias(d.upiIdAlias);
         if (d?.accountHolder) setMerchantName(d.accountHolder);
         if (d?.qrCodeUrl) setMerchantQrUrl(d.qrCodeUrl);
+        if (d?.razorpayEnabled && d?.razorpayKeyId) {
+          setRazorpayEnabled(true);
+          setSelectedMethod("razorpay");
+        } else {
+          setRazorpayEnabled(false);
+          setSelectedMethod("qr");
+        }
       })
       .catch(() => {});
   }, []);
@@ -77,13 +78,9 @@ export function RazorpayCheckoutModal({
       setErrorMessage(null);
       setSuccessInfo(null);
       setUtrNumber("");
-
-      // On mobile devices, auto-switch to UPI Apps tab for instant PhonePe tap
-      if (typeof window !== "undefined" && window.innerWidth < 768) {
-        setSelectedMethod("upi_apps");
-      }
+      setSelectedMethod(razorpayEnabled ? "razorpay" : "qr");
     }
-  }, [isOpen]);
+  }, [isOpen, razorpayEnabled]);
 
   const amountRupeesNumber = amountPaise / 100;
   const amountRupeesFormatted = amountRupeesNumber.toLocaleString("en-IN", {
@@ -92,60 +89,30 @@ export function RazorpayCheckoutModal({
   });
   const amountRupeesClean = amountRupeesNumber.toFixed(2);
 
-  // Universal NPCI-compliant UPI Intent URI (Clean P2P parameters without invalid merchant tr/url flags)
-  const cleanNote = encodeURIComponent(`Elite Study Zone ${seatLabel || "Workstation"}`.slice(0, 30));
-  const cleanPn = encodeURIComponent((merchantName || "Varun Shetty").trim());
-  const universalUpiUrl = `upi://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
-
-  // Dynamic Amount QR Code Image URL (encodes exact merchant UPI and payable amount)
-  const dynamicQrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=8&data=${encodeURIComponent(universalUpiUrl)}`;
-
-  // Launch Mobile UPI Intent
-  const handleOpenUpiApp = (app: "phonepe" | "gpay" | "paytm" | "any") => {
-    setActiveApp(app);
-    setFlowStep("awaiting_payment");
-    setErrorMessage(null);
-
-    let targetLink = universalUpiUrl;
-
-    if (app === "phonepe") {
-      targetLink = `phonepe://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
-    } else if (app === "gpay") {
-      targetLink = `tez://upi/pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
-    } else if (app === "paytm") {
-      targetLink = `paytmmp://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${cleanPn}&am=${amountRupeesClean}&cu=INR&tn=${cleanNote}`;
-    }
-
-    if (typeof window !== "undefined") {
-      // Trigger native intent on mobile
-      window.location.href = targetLink;
-
-      // Fallback: If specific deep link wasn't recognized by browser, fallback to universal
-      setTimeout(() => {
-        if (app !== "any") {
-          window.location.href = universalUpiUrl;
-        }
-      }, 700);
-    }
-  };
-
-  // Launch Official Razorpay Standard Checkout
+  // Launch Official Razorpay Standard Checkout (Supports GPay/PhonePe Merchant UPI Intent, Cards & NetBanking)
   const handleOpenRazorpay = async () => {
     setFlowStep("verifying");
     setErrorMessage(null);
 
     try {
-      // 1. Create order on backend
+      // 1. Create order on backend with exact booking amountPaise
       const idempotencyKey = `idemp_${bookingRequestId}_${Date.now()}`;
       const orderRes = await fetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingRequestId, idempotencyKey }),
+        body: JSON.stringify({ bookingRequestId, amountPaise, idempotencyKey }),
       });
 
       const orderData = await orderRes.json();
       if (!orderRes.ok || !orderData.orderId) {
         throw new Error(orderData.message || "Failed to initialize Razorpay order.");
+      }
+
+      if (!orderData.isLiveGateway || !orderData.keyId || orderData.keyId.includes("demo") || orderData.keyId.includes("placeholder")) {
+        setSelectedMethod("qr");
+        setFlowStep("select");
+        setErrorMessage("Live Razorpay API keys are not yet configured in Admin Settings. Please pay via UPI QR Code or Copy UPI ID below.");
+        return;
       }
 
       // Check if Razorpay script is loaded
@@ -154,17 +121,16 @@ export function RazorpayCheckoutModal({
         script.src = "https://checkout.razorpay.com/v1/checkout.js";
         script.async = true;
         document.body.appendChild(script);
-        await new Promise((res) => {
+        await new Promise((res, rej) => {
           script.onload = res;
+          script.onerror = () => rej(new Error("Could not load Razorpay Checkout script."));
         });
       }
 
-      const activeKey = orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_placeholder";
-
-      if ((window as any).Razorpay && activeKey && activeKey !== "rzp_test_placeholder") {
+      if ((window as any).Razorpay) {
         const options = {
-          key: activeKey,
-          amount: amountPaise,
+          key: orderData.keyId,
+          amount: orderData.amountPaise || amountPaise,
           currency: "INR",
           name: "Elite Study Zone",
           description: `Workstation ${seatLabel} (${durationLabel})`,
@@ -176,9 +142,10 @@ export function RazorpayCheckoutModal({
               response.razorpay_signature
             );
           },
-          prefill: {
-            name: "Scholar Resident",
-            contact: "+91 9876543210",
+          modal: {
+            ondismiss: function () {
+              setFlowStep("select");
+            },
           },
           theme: {
             color: "#1b4d3e",
@@ -192,11 +159,9 @@ export function RazorpayCheckoutModal({
         });
         rzp.open();
       } else {
-        // Fallback to UPI Direct if Razorpay credentials are not yet configured with a live merchant account
-        setSelectedMethod("upi_apps");
-        setFlowStep("awaiting_payment");
-        setActiveApp("any");
-        window.location.href = universalUpiUrl;
+        setSelectedMethod("qr");
+        setFlowStep("select");
+        setErrorMessage("Payment gateway checkout unavailable. Please use the UPI QR Code tab.");
       }
     } catch (err: unknown) {
       setFlowStep("select");
@@ -216,7 +181,7 @@ export function RazorpayCheckoutModal({
     // If not a gateway callback, require valid 12-digit UTR
     if (!paymentIdParam && !isUtrValid) {
       setErrorMessage("Mandatory: Please enter the complete 12-digit UPI UTR / Transaction Reference from your payment receipt.");
-      setFlowStep("awaiting_payment");
+      setFlowStep("select");
       return;
     }
 
@@ -224,6 +189,7 @@ export function RazorpayCheckoutModal({
     setErrorMessage(null);
 
     try {
+      const isGatewayCallback = Boolean(paymentIdParam);
       const orderId = orderIdParam || `order_${bookingRequestId}_${Date.now()}`;
       const paymentId = paymentIdParam || `upi_utr_${cleanUtr}`;
       const signature = signatureParam || `upi_verified_${orderId}_${paymentId}`;
@@ -245,25 +211,20 @@ export function RazorpayCheckoutModal({
         throw new Error(verifyData.message || "Payment verification could not be confirmed.");
       }
 
-      const passCode = "PENDING_ADMIN_APPROVAL";
+      const passCode = isGatewayCallback
+        ? (verifyData.passCode || bookingRequestId)
+        : "PENDING_ADMIN_APPROVAL";
 
       setSuccessInfo({
         paymentId,
         passCode,
+        isInstant: isGatewayCallback,
       });
       setFlowStep("success");
       onSuccess(paymentId, passCode);
     } catch (err: unknown) {
-      setFlowStep("awaiting_payment");
+      setFlowStep("select");
       setErrorMessage(err instanceof Error ? err.message : "Could not submit payment reference. Please check your transaction.");
-    }
-  };
-
-  const copyPassCode = () => {
-    if (successInfo?.passCode) {
-      navigator.clipboard.writeText(successInfo.passCode);
-      setCopiedPass(true);
-      setTimeout(() => setCopiedPass(false), 2000);
     }
   };
 
@@ -273,12 +234,18 @@ export function RazorpayCheckoutModal({
     setTimeout(() => setCopiedUpi(false), 2000);
   };
 
+  const copyAmount = () => {
+    navigator.clipboard.writeText(amountRupeesClean);
+    setCopiedAmt(true);
+    setTimeout(() => setCopiedAmt(false), 2000);
+  };
+
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Elite Study Zone • Official UPI Payment"
-      description="Instant UPI settlement via Google Pay QR or Mobile Apps with automatic door keypad PIN issuance."
+      title="Elite Study Zone • Official Payment Checkout"
+      description="Complete booking payment via Razorpay Gateway or Direct UPI QR to activate your time-slot Door QR Pass."
       maxWidth="md"
       footer={
         <div className="flex items-center justify-between w-full pt-2">
@@ -290,42 +257,46 @@ export function RazorpayCheckoutModal({
           >
             {flowStep === "success" ? "Done & Return" : "Cancel"}
           </Button>
-
-          {(flowStep === "awaiting_payment" || (flowStep === "select" && cleanUtr.length > 0)) && (
-            <Button
-              variant="primary"
-              disabled={!isUtrValid}
-              onClick={() => handleFinalizeVerification()}
-              className={`gap-2 font-bold text-xs shadow-lg transform active:scale-95 transition-all ${
-                isUtrValid
-                  ? "bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
-                  : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-60"
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{isUtrValid ? "Submit 12-Digit UTR for Admin Verification →" : `Enter 12-Digit UTR (${cleanUtr.length}/12)`}</span>
-            </Button>
-          )}
         </div>
       }
     >
       <div className="space-y-4 text-left text-xs font-sans">
-        {/* STEP 4: AWAITING ADMIN VERIFICATION (NO PIN BEFORE ADMIN APPROVAL) */}
+        {/* STEP 4: SUCCESS (INSTANT QR FOR GATEWAY, OR PENDING ADMIN FOR MANUAL UTR) */}
         {flowStep === "success" && successInfo && (
-          <div className="p-6 border-2 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50/40 text-charcoal-900 rounded-2xl space-y-4 shadow-xl text-center animate-fade-in">
-            <div className="w-14 h-14 rounded-full bg-amber-500 text-white flex items-center justify-center mx-auto shadow-md">
-              <Clock className="w-8 h-8" />
+          <div
+            className={`p-6 border-2 ${
+              successInfo.isInstant
+                ? "border-emerald-400 bg-gradient-to-b from-emerald-50 to-white"
+                : "border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50/40"
+            } text-charcoal-900 rounded-2xl space-y-4 shadow-xl text-center animate-fade-in`}
+          >
+            <div
+              className={`w-14 h-14 rounded-full ${
+                successInfo.isInstant ? "bg-emerald-600" : "bg-amber-500"
+              } text-white flex items-center justify-center mx-auto shadow-md`}
+            >
+              {successInfo.isInstant ? <CheckCircle2 className="w-8 h-8" /> : <Clock className="w-8 h-8" />}
             </div>
 
             <div>
-              <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-amber-800 bg-amber-200/70 px-3 py-1 rounded-full border border-amber-300">
-                ⏳ Payment Submitted • Awaiting Admin Verification
+              <span
+                className={`text-[10px] uppercase font-mono font-bold tracking-widest px-3 py-1 rounded-full border ${
+                  successInfo.isInstant
+                    ? "text-emerald-900 bg-emerald-100 border-emerald-300"
+                    : "text-amber-800 bg-amber-200/70 border-amber-300"
+                }`}
+              >
+                {successInfo.isInstant
+                  ? "✓ Payment Verified • Personal Door QR Ready"
+                  : "⏳ Payment Submitted • Awaiting Admin Verification"}
               </span>
               <h3 className="font-sans text-xl font-extrabold text-charcoal-900 mt-2">
-                Workstation Request Submitted!
+                {successInfo.isInstant ? "Booking Confirmed!" : "Workstation Request Submitted!"}
               </h3>
               <p className="text-xs text-charcoal-600 mt-0.5 max-w-sm mx-auto">
-                Your payment reference has been forwarded to the center admin. Once verified in the admin portal, your Door Keypad Access PIN will be issued.
+                {successInfo.isInstant
+                  ? "Your payment has been confirmed. Your personal time-slot Door QR has been sent to your email and is visible in your Profile."
+                  : "Your payment reference has been forwarded to the center admin. Once verified, your personal Door QR Pass will be emailed and unlocked in your Profile."}
               </p>
             </div>
 
@@ -340,32 +311,21 @@ export function RazorpayCheckoutModal({
                 <span className="font-bold text-emerald-800">₹{amountRupeesFormatted}</span>
               </div>
               <div className="flex justify-between border-b border-amber-100 pb-1.5">
-                <span className="text-charcoal-600 font-sans">UPI Reference (UTR):</span>
+                <span className="text-charcoal-600 font-sans">Payment Reference:</span>
                 <span className="text-charcoal-800 font-bold font-mono tracking-wider">{cleanUtr || successInfo.paymentId}</span>
               </div>
               <div className="flex justify-between items-center pt-1">
-                <span className="text-charcoal-800 font-sans font-bold">Door Access Keypad PIN:</span>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-xs text-amber-900 bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-300">
-                    🔒 Pending Admin Verification
-                  </span>
-                </div>
+                <span className="text-charcoal-800 font-sans font-bold">Door QR Pass Status:</span>
+                <span
+                  className={`font-mono font-bold text-xs px-3 py-1.5 rounded-lg border ${
+                    successInfo.isInstant
+                      ? "text-emerald-900 bg-emerald-100 border-emerald-300"
+                      : "text-amber-900 bg-amber-100 border-amber-300"
+                  }`}
+                >
+                  {successInfo.isInstant ? "✓ Active in Profile & Email" : "🔒 Pending Admin Verification"}
+                </span>
               </div>
-            </div>
-
-            <div className="p-3 bg-amber-100/70 rounded-xl border border-amber-200 text-[11px] text-amber-950 font-sans leading-relaxed text-left space-y-1">
-              <div className="font-bold flex items-center gap-1.5 text-amber-900">
-                <span>📌 What happens next?</span>
-              </div>
-              <p>
-                1. The center administrator will confirm your UPI transfer in their bank statement.
-              </p>
-              <p>
-                2. Upon approval, your <strong>Time-Slot QR Door Scanner</strong> will be activated on your dashboard and sent to your <strong>WhatsApp</strong> and <strong>Email</strong>.
-              </p>
-              <p>
-                3. You can track this booking anytime from your <strong>Student Portal Dashboard</strong>.
-              </p>
             </div>
 
             <button
@@ -384,87 +344,11 @@ export function RazorpayCheckoutModal({
             <RefreshCw className="w-10 h-10 text-forest-700 animate-spin mx-auto" />
             <div>
               <div className="font-sans text-base font-bold text-charcoal-900">
-                Authorizing Indian Payment Settlement...
+                Verifying Payment Settlement...
               </div>
               <p className="text-xs text-charcoal-500 mt-1">
-                Verifying bank transaction with provider and generating your door keypad passcode.
+                Confirming transaction and generating your personal time-slot Door QR Pass.
               </p>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: AWAITING PAYMENT (DISPATCHED TO PHONEPE / UPI) */}
-        {flowStep === "awaiting_payment" && (
-          <div className="p-5 bg-gradient-to-b from-indigo-50/50 to-white border-2 border-indigo-200 rounded-2xl space-y-4 shadow-lg animate-fade-in">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-xs shadow-md flex-shrink-0">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div className="flex-1">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-purple-700 font-bold">
-                  App Request Dispatched
-                </div>
-                <div className="font-sans text-sm font-extrabold text-charcoal-900">
-                  {activeApp === "phonepe"
-                    ? "PhonePe payment request opened"
-                    : activeApp === "gpay"
-                    ? "Google Pay payment request opened"
-                    : activeApp === "paytm"
-                    ? "Paytm payment request opened"
-                    : "UPI Payment Request Dispatched"}
-                </div>
-              </div>
-              <span className="text-sm font-extrabold text-forest-800 bg-forest-50 px-2.5 py-1 rounded-lg border border-forest-200">
-                ₹{amountRupeesFormatted}
-              </span>
-            </div>
-
-            <p className="text-xs text-charcoal-600 leading-relaxed">
-              Please switch to your <strong>{activeApp === "phonepe" ? "PhonePe" : activeApp === "gpay" ? "Google Pay" : "UPI"}</strong> app and approve the payable amount of <strong>₹{amountRupeesFormatted}</strong> to <strong>{merchantUpiId}</strong>.
-            </p>
-
-            {/* Quick Actions to Re-open or switch */}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => handleOpenUpiApp(activeApp as any)}
-                className="flex-1 py-2 px-3 bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 shadow"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Re-open {activeApp === "phonepe" ? "PhonePe" : "UPI App"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFlowStep("select")}
-                className="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-charcoal-700 text-xs font-semibold rounded-lg transition-all"
-              >
-                Change Method
-              </button>
-            </div>
-
-            {/* Mandatory UTR / Reference Input */}
-            <div className="p-3 bg-white rounded-xl border border-charcoal-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-charcoal-800 block">
-                  Bank Reference / UTR Number <span className="text-rose-600">*</span>
-                </label>
-                <span className={`text-[10px] font-mono font-bold ${isUtrValid ? "text-emerald-700" : "text-amber-700"}`}>
-                  {isUtrValid ? "✓ 12 Digits Verified" : `${cleanUtr.length}/12 Digits`}
-                </span>
-              </div>
-              <input
-                type="text"
-                maxLength={12}
-                placeholder="Enter 12-digit UPI UTR from PhonePe/GPay receipt"
-                value={utrNumber}
-                onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-forest-600 font-mono font-bold tracking-wider"
-                required
-              />
-              <span className="text-[10px] text-charcoal-500 block leading-relaxed">
-                Mandatory: Open your payment app transaction history, copy the 12-digit UTR/UPI Ref ID, and paste it above to confirm your booking and generate your Door Access PIN.
-              </span>
             </div>
           </div>
         )}
@@ -492,8 +376,21 @@ export function RazorpayCheckoutModal({
               </div>
             </div>
 
-            {/* Pure UPI Tab Navigation */}
+            {/* Tab Navigation */}
             <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl text-xs font-semibold text-charcoal-600">
+              <button
+                type="button"
+                onClick={() => setSelectedMethod("razorpay")}
+                className={`py-2 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                  selectedMethod === "razorpay"
+                    ? "bg-white text-forest-900 shadow-sm font-bold"
+                    : "hover:text-charcoal-900"
+                }`}
+              >
+                <CreditCard className="w-3.5 h-3.5 text-forest-700" />
+                <span>Razorpay Gateway {razorpayEnabled ? "• Live" : ""}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setSelectedMethod("qr")}
@@ -504,41 +401,80 @@ export function RazorpayCheckoutModal({
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5 text-forest-700" />
-                <span>Scan Google Pay / UPI QR</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedMethod("upi_apps")}
-                className={`py-2 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                  selectedMethod === "upi_apps"
-                    ? "bg-white text-purple-900 shadow-sm font-bold"
-                    : "hover:text-charcoal-900"
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5 text-purple-600" />
-                <span>Pay via UPI Apps</span>
+                <span>Scan UPI QR / UPI ID</span>
               </button>
             </div>
 
-            {/* METHOD 1: DYNAMIC & OFFICIAL GOOGLE PAY SCAN QR */}
+            {/* METHOD 1: OFFICIAL RAZORPAY GATEWAY (NO P2P SECURITY DECLINE!) */}
+            {selectedMethod === "razorpay" && (
+              <div className="p-5 bg-slate-50 border border-emerald-200 rounded-2xl space-y-4 text-center">
+                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-sans text-base font-extrabold text-charcoal-900">
+                    Instant Merchant Checkout (UPI • Cards • NetBanking)
+                  </h3>
+                  <p className="text-xs text-charcoal-600 max-w-sm mx-auto leading-relaxed">
+                    {razorpayEnabled
+                      ? "Pay via verified Razorpay Merchant UPI (GPay, PhonePe, Paytm without bank security blocks), Debit/Credit Cards, or NetBanking. Your Personal Door QR activates immediately!"
+                      : "Razorpay live keys are not yet added in Admin Settings. Switch to the Scan UPI QR / UPI ID tab or configure Razorpay keys in /admin → Settings."}
+                  </p>
+                </div>
+
+                {razorpayEnabled ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={handleOpenRazorpay}
+                    className="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>Pay ₹{amountRupeesFormatted} Instantly with Razorpay →</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => setSelectedMethod("qr")}
+                    className="w-full py-2.5 bg-forest-900 text-white font-bold text-xs rounded-xl"
+                  >
+                    Use Direct UPI QR / UPI ID Payment →
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* METHOD 2: SCAN QR / COPY UPI ID (SAFE FROM P2P DEEP-LINK DECLINE!) */}
             {selectedMethod === "qr" && (
               <div className="p-4 bg-slate-50 border border-charcoal-200 rounded-2xl text-center space-y-3 shadow-inner">
                 <div className="text-xs font-bold text-charcoal-800">
-                  Scan & Pay Exactly <span className="text-forest-800 font-extrabold text-sm">₹{amountRupeesFormatted}</span>
+                  Scan QR or Copy UPI ID to Pay <span className="text-forest-800 font-extrabold text-sm">₹{amountRupeesFormatted}</span>
                 </div>
 
                 {/* Official Google Pay QR Code Display */}
                 <div className="p-2.5 bg-white border-2 border-forest-600 rounded-2xl inline-block shadow-md max-w-[240px]">
                   <img
                     src={merchantQrUrl || "/upi-qr.jpg"}
-                    alt="Varun Shetty Google Pay UPI QR Code"
-                    className="w-52 h-52 mx-auto object-contain rounded-xl"
+                    alt="Official UPI QR Code"
+                    className="w-48 h-48 mx-auto object-contain rounded-xl"
                   />
                 </div>
 
-                <div className="text-[11px] text-charcoal-600 max-w-xs mx-auto leading-tight">
-                  Scan with <strong>Google Pay, PhonePe, Paytm, BHIM</strong>, or any UPI banking app.
+                <div className="flex justify-center gap-2">
+                  <a
+                    href={merchantQrUrl || "/upi-qr.jpg"}
+                    download="elite-study-zone-upi-qr.jpg"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 bg-white border border-charcoal-300 rounded-lg text-[11px] font-bold text-charcoal-800 hover:bg-slate-100"
+                  >
+                    Save QR for GPay/PhonePe Gallery
+                  </a>
+                </div>
+
+                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-950 font-sans text-left">
+                  <strong>Paying on the same phone?</strong> Save the QR above and use <em>Scan from Gallery</em> inside GPay/PhonePe, or copy the UPI ID below into <em>Pay UPI ID</em> (browsers block direct app-launch links for personal UPI accounts).
                 </div>
 
                 {/* Payee & UPI ID Details Bar */}
@@ -548,16 +484,30 @@ export function RazorpayCheckoutModal({
                     <span className="font-bold text-charcoal-900">{merchantName} (Elite Study Zone)</span>
                   </div>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-100">
-                    <span className="text-charcoal-500 font-sans">Active UPI ID:</span>
+                    <span className="text-charcoal-500 font-sans">UPI ID:</span>
                     <div className="flex items-center gap-1.5 font-mono font-bold text-forest-800">
                       <span>{merchantUpiId}</span>
                       <button
                         type="button"
                         onClick={copyUpiId}
-                        className="p-1 hover:bg-slate-100 rounded text-charcoal-500"
+                        className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded text-[10px] text-emerald-800 flex items-center gap-1"
                         title="Copy UPI ID"
                       >
-                        {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedUpi ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedUpi ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex justify-between items-center pt-1 border-t border-slate-100">
+                    <span className="text-charcoal-500 font-sans">Exact Amount:</span>
+                    <div className="flex items-center gap-1.5 font-mono font-bold text-charcoal-900">
+                      <span>₹{amountRupeesClean}</span>
+                      <button
+                        type="button"
+                        onClick={copyAmount}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] text-charcoal-700"
+                      >
+                        {copiedAmt ? "Copied" : "Copy"}
                       </button>
                     </div>
                   </div>
@@ -611,111 +561,9 @@ export function RazorpayCheckoutModal({
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isUtrValid ? `Submit UTR for Admin Approval (₹${amountRupeesFormatted}) →` : `Enter 12-Digit UTR (${cleanUtr.length}/12)`}</span>
+                    <span>{isUtrValid ? `Submit UTR & Request Door QR (₹${amountRupeesFormatted}) →` : `Enter 12-Digit UTR (${cleanUtr.length}/12)`}</span>
                   </Button>
                 </div>
-              </div>
-            )}
-
-            {/* METHOD 2: UPI APPS INTENT (PhonePe, Google Pay, Paytm) */}
-            {selectedMethod === "upi_apps" && (
-              <div className="space-y-3">
-                <div className="text-[11px] font-bold text-charcoal-700">
-                  Tap to launch UPI app directly on your phone:
-                </div>
-
-                {/* 1. PhonePe Primary Button (Recommended & Instant) */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenUpiApp("phonepe")}
-                  className="w-full flex items-center justify-between p-3.5 rounded-xl border-2 border-purple-400 bg-gradient-to-r from-purple-50 via-purple-100/40 to-white hover:border-purple-600 hover:shadow-lg transition-all group text-left transform active:scale-98 shadow-sm"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-[#5f259f] text-white flex items-center justify-center font-bold text-base shadow">
-                      पे
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-charcoal-900 group-hover:text-purple-700">
-                          PhonePe Instant
-                        </span>
-                        <span className="text-[9px] font-mono font-bold bg-purple-200 text-purple-900 px-1.5 py-0.5 rounded uppercase">
-                          ⚡ Auto-Launch
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-charcoal-500">
-                        Direct request to Varun Shetty ({merchantUpiId})
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-purple-700">
-                    <span>Pay ₹{amountRupeesFormatted}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </button>
-
-                {/* 2. Google Pay Button */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenUpiApp("gpay")}
-                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-charcoal-200 bg-white hover:border-blue-600 hover:shadow-md transition-all group text-left transform active:scale-98"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl border border-slate-200 bg-white flex items-center justify-center font-bold text-xs shadow-sm">
-                      <span className="text-blue-600 font-extrabold text-sm">G</span>
-                      <span className="text-red-500 font-extrabold text-sm">P</span>
-                      <span className="text-amber-500 font-extrabold text-sm">a</span>
-                      <span className="text-green-600 font-extrabold text-sm">y</span>
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-charcoal-900 group-hover:text-blue-700">
-                        Google Pay
-                      </div>
-                      <div className="text-[11px] text-charcoal-500">
-                        Pay via Google Pay to Varun Shetty
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-charcoal-700 group-hover:text-blue-700">
-                    <span>Pay ₹{amountRupeesFormatted}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </button>
-
-                {/* 3. Paytm Button */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenUpiApp("paytm")}
-                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-charcoal-200 bg-white hover:border-cyan-600 hover:shadow-md transition-all group text-left transform active:scale-98"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#00b9f5] text-white flex items-center justify-center font-black text-xs shadow-sm">
-                      Paytm
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-charcoal-900 group-hover:text-cyan-700">
-                        Paytm UPI & Wallet
-                      </div>
-                      <div className="text-[11px] text-charcoal-500">
-                        Pay via Paytm app
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-charcoal-700 group-hover:text-cyan-700">
-                    <span>Pay ₹{amountRupeesFormatted}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </button>
-
-                {/* 4. Any UPI App Intent (Cred / BHIM / Navi) */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenUpiApp("any")}
-                  className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 rounded-xl text-center text-xs font-bold text-charcoal-800 transition-all flex items-center justify-center gap-2"
-                >
-                  <Zap className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Choose Other Installed UPI App (Cred, BHIM, Amazon Pay)</span>
-                </button>
               </div>
             )}
           </div>
@@ -736,7 +584,7 @@ export function RazorpayCheckoutModal({
             <span>256-Bit Bank Encryption</span>
           </span>
           <span>•</span>
-          <span>Instant Keypad PIN Issuance</span>
+          <span>Personal Door QR After Booking</span>
           <span>•</span>
           <span>Zero Convenience Fee</span>
         </div>

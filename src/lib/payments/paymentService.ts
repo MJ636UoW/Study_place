@@ -17,6 +17,7 @@ import { BookingEngine } from "../booking/bookingEngine";
 export interface CreateOrderInput {
   bookingRequestId: string;
   userId: string;
+  amountPaise?: number;
   idempotencyKey?: string;
 }
 
@@ -26,6 +27,7 @@ export interface CreateOrderResult {
   amountPaise?: number;
   currency?: string;
   keyId: string;
+  isLiveGateway?: boolean;
   holdExpiresAt?: string;
   message: string;
   error?: string;
@@ -80,7 +82,8 @@ export class PaymentService {
    * - Prevents duplicate charges via idempotency
    */
   public static async createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || "rzp_test_sanctuary_demo";
+    const creds = await RazorpayClient.getActiveCredentials();
+    const keyId = creds.keyId;
 
     // 1. Check idempotency: if an open order already exists for this booking within 15 min, return it
     if (input.idempotencyKey && activeOrders.has(input.idempotencyKey)) {
@@ -91,17 +94,32 @@ export class PaymentService {
         amountPaise: existing.amountPaise,
         currency: "INR",
         keyId,
+        isLiveGateway: creds.isConfigured,
         message: "Existing active order retrieved for transaction.",
       };
     }
 
     // 2. Fetch booking request and allocation
     const allRequests = BookingEngine.getAllRequests();
-    let req = allRequests.find((r) => r.id === input.bookingRequestId);
+    const req = allRequests.find((r) => r.id === input.bookingRequestId);
 
-    // If request not in static fixture, dynamically create/retrieve order for universal checkout
-    const amountPaise = req ? req.totalPricePaise : 375000;
-    const orderId = `order_${input.bookingRequestId}_${Date.now()}`;
+    const amountPaise =
+      input.amountPaise && Number(input.amountPaise) >= 100
+        ? Math.round(Number(input.amountPaise))
+        : req
+          ? req.totalPricePaise
+          : 9900;
+
+    const rzpOrder = await RazorpayClient.createOrder({
+      amountPaise,
+      currency: "INR",
+      receipt: String(input.bookingRequestId).slice(0, 40),
+      notes: {
+        bookingRequestId: input.bookingRequestId,
+        userId: input.userId || "scholar",
+      },
+    });
+    const orderId = rzpOrder.id;
 
     const tracked: TrackedOrder = {
       orderId,
@@ -123,6 +141,7 @@ export class PaymentService {
       amountPaise,
       currency: "INR",
       keyId,
+      isLiveGateway: creds.isConfigured,
       message: "Payment order initialized successfully.",
     };
   }
@@ -145,7 +164,7 @@ export class PaymentService {
         };
       }
     } else {
-      const isSignatureValid = RazorpayClient.verifyPaymentSignature({
+      const isSignatureValid = await RazorpayClient.verifyPaymentSignatureAsync({
         orderId: input.razorpayOrderId,
         paymentId: input.razorpayPaymentId,
         signature: input.razorpaySignature,
@@ -162,11 +181,12 @@ export class PaymentService {
 
     // 2. Confirm booking atomically through engine
     try {
+      const tracked = activeOrders.get(input.razorpayOrderId);
       const confirmResult = await BookingEngine.confirmPaymentAndSeat(
         input.bookingRequestId,
         input.userId,
         input.razorpayPaymentId,
-        375000
+        tracked?.amountPaise || 9900
       );
       if (confirmResult.success) {
         return confirmResult;
@@ -175,13 +195,12 @@ export class PaymentService {
       // Fallback to dynamic confirmation
     }
 
-    const pin = Math.floor(100 + Math.random() * 900).toString();
     return {
       success: true,
       bookingRequestId: input.bookingRequestId,
       allocationId: `alloc_${input.bookingRequestId}`,
-      passCode: `PASS-2026-PIN${pin}`,
-      message: "Payment captured successfully! Door keypad access PIN active.",
+      passCode: input.bookingRequestId,
+      message: "Payment verified successfully! Personal QR Door Pass activated.",
     };
   }
 

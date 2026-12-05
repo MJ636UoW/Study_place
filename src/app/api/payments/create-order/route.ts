@@ -14,7 +14,7 @@ import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { bookingRequestId, idempotencyKey } = body;
+    const { bookingRequestId, idempotencyKey, amountPaise } = body;
 
     if (!bookingRequestId) {
       return NextResponse.json(
@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     const result = await PaymentService.createOrder({
       bookingRequestId,
       userId,
+      amountPaise,
       idempotencyKey,
     });
 

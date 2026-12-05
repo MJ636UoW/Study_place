@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { AdminSettings } from "@/models/AdminSettings";
+import { RazorpayClient } from "@/lib/payments/razorpay";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const creds = await RazorpayClient.getActiveCredentials();
+
   try {
     const mongoOk = await isMongoAvailable();
     if (mongoOk) {
@@ -16,11 +21,12 @@ export async function GET() {
           accountNumber: settings.accountNumber || "50200084920192",
           ifscCode: settings.ifscCode || "HDFC0000123",
           qrCodeUrl: settings.qrCodeUrl || "/upi-qr.jpg",
-          razorpayKeyId: "",
+          razorpayKeyId: creds.isConfigured ? creds.keyId : "",
+          razorpayEnabled: creds.isConfigured,
         });
       }
     }
-  } catch (err) {
+  } catch {
     // fallback
   }
 
@@ -32,6 +38,7 @@ export async function GET() {
     accountNumber: "50200084920192",
     ifscCode: "HDFC0000123",
     qrCodeUrl: "/upi-qr.jpg",
-    razorpayKeyId: "",
+    razorpayKeyId: creds.isConfigured ? creds.keyId : "",
+    razorpayEnabled: creds.isConfigured,
   });
 }
