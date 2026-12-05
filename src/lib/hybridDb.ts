@@ -53,7 +53,7 @@ export async function isMongoAvailable(): Promise<boolean> {
     const mongoose = await Promise.race([
       connectToDatabase(),
       new Promise<null>((_, reject) =>
-        setTimeout(() => reject(new Error("Mongo connection timeout")), 5000)
+        setTimeout(() => reject(new Error("Mongo connection timeout")), 10000)
       ),
     ]);
     lastMongoStatus = !!mongoose;

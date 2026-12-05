@@ -314,47 +314,61 @@ function BookContent() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Query Replaceable Adapter whenever dates or time change
+  // Query Replaceable Adapter whenever dates or time change, or when tab regains focus
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
-    setError(null);
+    const loadAvailability = (showLoader: boolean) => {
+      if (showLoader) setIsLoading(true);
+      setError(null);
 
-    bookingAdapter
-      .checkAvailability({
-        startDate,
-        endDate: calculatedEndDate,
-        duration: durationTypeForEngine,
-        hours: dailyHours,
-        startHour,
-        dailySlot: timeSlotLabel,
-      })
-      .then((data) => {
-        if (!cancelled) {
-          setAvailabilities(data);
-          setIsLoading(false);
-          setSelectedSeat((prev) => {
-            if (!prev) return null;
-            const updated = data.find((d) => d.seat.id === prev.id);
-            if (updated && updated.status !== "available") {
-              setIsInspectorOpen(false);
-              return null;
-            }
-            return prev;
-          });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Failed to query sanctuary availability. Adapter error.");
-          setIsLoading(false);
-        }
-      });
+      bookingAdapter
+        .checkAvailability({
+          startDate,
+          endDate: calculatedEndDate,
+          duration: durationTypeForEngine,
+          hours: dailyHours,
+          startHour,
+          dailySlot: timeSlotLabel,
+        })
+        .then((data) => {
+          if (!cancelled) {
+            setAvailabilities(data);
+            setIsLoading(false);
+            setSelectedSeat((prev) => {
+              if (!prev) return null;
+              const updated = data.find((d) => d.seat.id === prev.id);
+              if (updated && updated.status !== "available") {
+                setIsInspectorOpen(false);
+                return null;
+              }
+              return prev;
+            });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setError("Failed to query sanctuary availability. Adapter error.");
+            setIsLoading(false);
+          }
+        });
+    };
+
+    loadAvailability(true);
+
+    const handleFocusRefresh = () => {
+      if (document.visibilityState === "visible") {
+        loadAvailability(false);
+      }
+    };
+    window.addEventListener("focus", handleFocusRefresh);
+    document.addEventListener("visibilitychange", handleFocusRefresh);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", handleFocusRefresh);
+      document.removeEventListener("visibilitychange", handleFocusRefresh);
     };
-  }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours]);
+  }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours, timeSlotLabel]);
 
   // Handle seat selection + real-time FitFaat availability check
   const handleSelectSeat = (seat: Seat) => {

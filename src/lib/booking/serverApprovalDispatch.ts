@@ -93,7 +93,14 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       }
       await studentUser.save();
     }
+  } catch (userSaveErr) {
+    console.warn("[Admin Approval] User save error (continuing booking persist):", userSaveErr);
+  }
+
+  try {
     if (await isMongoAvailable()) {
+      const parsedStart = new Date(startDate);
+      const parsedEnd = new Date(endDate || startDate);
       await Booking.findOneAndUpdate(
         { bookingRef },
         {
@@ -109,8 +116,8 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
           hours,
           startHour: startHour ?? null,
           dailySlot,
-          startDate: new Date(startDate),
-          endDate: new Date(endDate),
+          startDate: Number.isNaN(parsedStart.getTime()) ? new Date() : parsedStart,
+          endDate: Number.isNaN(parsedEnd.getTime()) ? new Date() : parsedEnd,
           status: "confirmed",
           amountPaise: totalPricePaise || 9900,
           utrNumber: utrNumber || "",

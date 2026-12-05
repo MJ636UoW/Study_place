@@ -110,6 +110,7 @@ export async function getLiveSeatsAvailability(
       if (query.excludeBookingRef && (r.requestNumber === query.excludeBookingRef || r.id === query.excludeBookingRef)) {
         continue;
       }
+      if (!r.seatId || String(r.seatId).startsWith("seat-N")) continue;
       if (r.status !== "approved" && r.status !== "under_review") continue;
       const overlaps = doDateAndTimeSlotsOverlap(reqSlot, {
         startDate: r.startDate,
