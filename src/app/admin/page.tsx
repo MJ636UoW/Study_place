@@ -501,7 +501,7 @@ export default function AdminPage() {
       });
       const res = await resp.json();
       if (resp.ok && res.success) {
-        showToast(res.message || `Request Approved! QR Code Door Access activated (#${res.passCode}) and dispatched via WhatsApp & Email.`);
+        showToast(res.message || `Request Approved! QR Code Door Scanner enabled for student's booked slot and dispatched via WhatsApp & Email.`);
         await fetchServerRequests();
       } else {
         showToast(`Approval Failed: ${res.message || "Unable to approve request"}`);
@@ -1159,6 +1159,13 @@ export default function AdminPage() {
                   >
                     Print Machine QR Poster
                   </Button>
+                  <Link
+                    href="/door-qr"
+                    target="_blank"
+                    className="px-3 py-1.5 border border-forest-600 text-forest-900 rounded text-xs font-mono font-bold hover:bg-forest-50 inline-flex items-center"
+                  >
+                    Open Machine QR Display (/door-qr) →
+                  </Link>
                 </div>
               </div>
             </div>

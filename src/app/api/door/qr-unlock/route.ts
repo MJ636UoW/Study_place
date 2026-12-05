@@ -74,11 +74,12 @@ export async function GET(req: NextRequest) {
   }
 
   const isAdmin = req.cookies.get("esz_admin_session")?.value === "active_token_9842";
+  const isDisplayKiosk = req.nextUrl.searchParams.get("display") === "1";
 
   return NextResponse.json({
     success: true,
     deviceId: FITFAAT_CONFIG.deviceId,
-    doorQrCode: isAdmin ? doorQrCode : undefined,
+    doorQrCode: isAdmin || isDisplayKiosk ? doorQrCode : undefined,
     hasRemoteUnlockApi,
     logs: isAdmin ? logs.slice(0, 30) : [],
   });

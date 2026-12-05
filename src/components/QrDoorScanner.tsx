@@ -23,6 +23,8 @@ interface QrDoorScannerProps {
   hasPendingReservation: boolean;
   approvedReservation?: ApprovedBookingInfo;
   windowStatus: BookingTimeWindowStatus | null;
+  customerName?: string;
+  autoOpen?: boolean;
   onScanSuccess?: () => void;
 }
 
@@ -30,6 +32,8 @@ export function QrDoorScanner({
   hasPendingReservation,
   approvedReservation,
   windowStatus,
+  customerName,
+  autoOpen = false,
   onScanSuccess,
 }: QrDoorScannerProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -43,6 +47,7 @@ export function QrDoorScanner({
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isLockedRef = useRef(false);
+  const hasAutoOpenedRef = useRef(false);
 
   const stopCamera = () => {
     if (scanTimerRef.current) {
@@ -58,6 +63,13 @@ export function QrDoorScanner({
   useEffect(() => {
     return () => stopCamera();
   }, []);
+
+  useEffect(() => {
+    if (autoOpen && windowStatus?.isActiveNow && !hasAutoOpenedRef.current) {
+      hasAutoOpenedRef.current = true;
+      startCameraScanner();
+    }
+  }, [autoOpen, windowStatus?.isActiveNow]);
 
   const submitScannedQr = async (qrText: string) => {
     if (!qrText.trim() || isLockedRef.current) return;
@@ -250,6 +262,7 @@ export function QrDoorScanner({
         <div className="mt-3 p-4 bg-white border border-forest-300 rounded-lg inline-flex flex-col items-center gap-2 shadow-sm">
           <QrCodeSvg value={studentPassPayload} size={148} />
           <div className="text-[10px] font-mono text-charcoal-600 text-center">
+            {customerName && <div className="font-bold text-charcoal-900">{customerName}</div>}
             <div className="font-bold text-forest-900">{approvedReservation.bookingRef}</div>
             <div>{windowStatus?.windowLabel}</div>
           </div>
@@ -307,9 +320,34 @@ export function QrDoorScanner({
             </div>
 
             {cameraError && (
-              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded text-[11px] text-amber-900 font-sans">
-                {cameraError}
-              </div>
+              <>
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded text-[11px] text-amber-900 font-sans">
+                  {cameraError}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitScannedQr(manualCode);
+                  }}
+                  className="space-y-2 pt-2 border-t border-ivory-200"
+                >
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-charcoal-600 block">
+                    Fallback Terminal Verification:
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={manualCode}
+                      onChange={(e) => setManualCode(e.target.value)}
+                      placeholder="Machine QR identifier"
+                      className="flex-1 px-3 py-2 text-xs font-mono border border-charcoal-300 rounded bg-white text-charcoal-900"
+                    />
+                    <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
+                      Verify
+                    </Button>
+                  </div>
+                </form>
+              </>
             )}
 
             {scanResult && (
@@ -328,30 +366,6 @@ export function QrDoorScanner({
                 <span>{scanResult.message}</span>
               </div>
             )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitScannedQr(manualCode);
-              }}
-              className="space-y-2 pt-2 border-t border-ivory-200"
-            >
-              <label className="text-[11px] font-mono uppercase tracking-wider text-charcoal-600 block">
-                Or Enter Printed Machine QR Code:
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={manualCode}
-                  onChange={(e) => setManualCode(e.target.value)}
-                  placeholder="e.g. ESZ-DOOR-SDE7261100184"
-                  className="flex-1 px-3 py-2 text-xs font-mono border border-charcoal-300 rounded bg-white text-charcoal-900"
-                />
-                <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
-                  Verify QR
-                </Button>
-              </div>
-            </form>
           </div>
         </div>
       )}

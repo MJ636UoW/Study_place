@@ -140,7 +140,7 @@ export async function sendWelcomeAccessEmail(params: {
               <div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 12px;">🌟 Sanctuary Amenities:</div>
               <div class="feature-item">
                 <span class="badge">SECURITY</span>
-                <strong>24/7 Smart Keypad Access:</strong> Your unique 6-digit door keypad PIN is activated and delivered to you once you choose your workstation plan and complete payment.
+                <strong>24/7 QR Code Door Scanner:</strong> Once your booking payment is verified, your time-slot QR Door Scanner activates automatically in your dashboard—no PIN codes needed.
               </div>
               <div class="feature-item">
                 <span class="badge">CONNECTIVITY</span>
@@ -154,7 +154,7 @@ export async function sendWelcomeAccessEmail(params: {
 
             <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; font-size: 13px; color: #1e40af; text-align: center;">
               <div style="font-weight: 700; margin-bottom: 4px;">Ready to Book Your Study Station?</div>
-              <div style="color: #3b82f6;">Select your preferred desk, choose your tenure (hourly flex, day pass, weekly or monthly), and your door key PIN will be generated and sent immediately upon payment confirmation.</div>
+              <div style="color: #3b82f6;">Select your preferred desk, choose your tenure (hourly flex, day pass, weekly or monthly), and your time-slot QR Door Scanner will unlock upon payment confirmation.</div>
             </div>
 
             <div style="text-align: center; margin: 28px 0;">
@@ -269,10 +269,12 @@ export async function sendBookingConfirmationEmail(params: {
     roomName = "Main Study Sanctuary",
     timeSlotOrDuration,
     startDate,
+    endDate,
     amountRupees,
-    doorPin = "394821",
     siteUrl = "https://elitestudyzone.in",
   } = params;
+
+  const slotDates = endDate && endDate !== startDate ? `${startDate} to ${endDate}` : startDate;
 
   const html = `
     <!DOCTYPE html>
@@ -290,7 +292,7 @@ export async function sendBookingConfirmationEmail(params: {
           .details-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
           .details-table td.label { color: #64748b; font-weight: 500; width: 40%; }
           .details-table td.val { color: #0f172a; font-weight: 600; text-align: right; }
-          .pin-card { background: #0f172a; color: #f8fafc; padding: 20px; border-radius: 10px; margin: 20px 0; text-align: center; border: 1px solid #334155; }
+          .pin-card { background: #0f172a; color: #f8fafc; padding: 22px; border-radius: 10px; margin: 20px 0; text-align: center; border: 1px solid #334155; }
           .footer { background: #f8fafc; padding: 20px 28px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; line-height: 1.5; }
         </style>
       </head>
@@ -302,16 +304,19 @@ export async function sendBookingConfirmationEmail(params: {
           </div>
           <div class="content">
             <div style="text-align: center;">
-              <span class="badge">&check; Payment Successful &bull; QR Door Scanner Active</span>
+              <span class="badge">&#10003; Payment Successful &bull; QR Door Scanner Active</span>
             </div>
             <h2 style="font-size: 20px; margin: 12px 0 6px 0; color: #0f172a; text-align: center;">Payment Confirmed & Workstation Allocated, ${name}!</h2>
             <p style="font-size: 13px; text-align: center; color: #64748b; margin-bottom: 24px;">Booking Reference: <strong>${bookingRef}</strong></p>
 
             <div class="pin-card">
-              <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">QR Code Door Access Enabled</p>
-              <div style="font-size: 24px; font-weight: 800; letter-spacing: 2px; color: #10b981; font-family: monospace; margin: 6px 0;">SCAN AT DOOR • #${doorPin}</div>
-              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1;">Log in at <strong>${siteUrl}/dashboard</strong> during your booked slot and tap <strong>Scan Door Machine QR</strong> to unlock entry.</p>
-              <p style="margin: 4px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
+              <p style="margin: 0 0 8px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">QR Code Door Access Enabled</p>
+              <div style="font-size: 22px; font-weight: 800; letter-spacing: 1px; color: #10b981; font-family: sans-serif; margin: 6px 0;">SCAN AT ENTRANCE DOOR</div>
+              <p style="margin: 8px 0 14px 0; font-size: 12px; color: #cbd5e1; line-height: 1.5;">
+                Your customer QR Door Scanner is unlocked exclusively for your booked slot (<strong>${slotDates}</strong>). Point your scanner at the QR displayed on the door machine upon arrival.
+              </p>
+              <a href="${siteUrl}/dashboard?tab=residencies&scan=1" style="display: inline-block; background-color: #10b981; color: #0f172a !important; padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none;">Open Door QR Scanner &rarr;</a>
+              <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
             </div>
 
             <table class="details-table">
@@ -328,8 +333,8 @@ export async function sendBookingConfirmationEmail(params: {
                 <td class="val">${timeSlotOrDuration}</td>
               </tr>
               <tr>
-                <td class="label">Date</td>
-                <td class="val">${startDate}</td>
+                <td class="label">Valid Dates</td>
+                <td class="val">${slotDates}</td>
               </tr>
               <tr>
                 <td class="label">Total Paid (Incl. GST)</td>
@@ -353,7 +358,7 @@ export async function sendBookingConfirmationEmail(params: {
 
   return sendEmail({
     to,
-    subject: `QR Door Access Activated: ${seatLabel} (Ref #${doorPin}) - Elite Study Zone`,
+    subject: `QR Door Scanner Activated: ${seatLabel} (${bookingRef}) - Elite Study Zone`,
     html,
   });
 }

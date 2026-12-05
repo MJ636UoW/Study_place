@@ -504,7 +504,7 @@ export class BookingEngine {
           utrNumber: (req as any).utrNumber || "",
           doorPin: pin,
         },
-        message: `Payment verified by admin! QR Code Door Access activated (Pass #${pin}) and dispatched to student via WhatsApp & Email.`,
+        message: `Payment verified by admin! Time-slot QR Code Door Scanner enabled and dispatched to student via WhatsApp & Email.`,
       };
     }
 

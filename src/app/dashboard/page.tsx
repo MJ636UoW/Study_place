@@ -97,6 +97,7 @@ export default function DashboardPage() {
   const [allocatedShift, setAllocatedShift] = useState("Morning Focus Shift (08:00 — 14:00)");
   const [allocatedHours, setAllocatedHours] = useState(0);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState(false);
+  const [autoOpenScanner, setAutoOpenScanner] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -104,6 +105,9 @@ export default function DashboardPage() {
       const tab = params.get("tab");
       if (tab === "profile" || tab === "residencies" || tab === "notifications" || tab === "attendance") {
         setActiveTab(tab as "residencies" | "notifications" | "attendance" | "profile");
+      }
+      if (params.get("scan") === "1") {
+        setAutoOpenScanner(true);
       }
 
       // Fetch live student profile from MongoDB auth API
@@ -463,6 +467,8 @@ export default function DashboardPage() {
           hasPendingReservation={hasPendingReservation}
           approvedReservation={approvedReservation}
           windowStatus={activeWindowStatus}
+          customerName={profileName}
+          autoOpen={autoOpenScanner}
           onScanSuccess={() => refreshMemberData(profileEmail)}
         />
 

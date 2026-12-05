@@ -74,18 +74,18 @@ export async function POST(req: NextRequest) {
 • Speed: 300 Mbps Ultra-low latency fiber.
 
 Enjoy seamless studying!`;
-    } else if (lower.includes("door") || lower.includes("pin") || lower.includes("code") || lower.includes("keypad") || lower.includes("unlock") || lower.includes("exit")) {
+    } else if (lower.includes("door") || lower.includes("pin") || lower.includes("code") || lower.includes("keypad") || lower.includes("qr") || lower.includes("scan") || lower.includes("unlock") || lower.includes("exit")) {
       botReply = 
-`🔑 *How to Enter and Exit the Door:*
-• *To Enter:* Type your assigned *6-digit PIN* on the digital keypad outside. The indicator turns green and the electromagnetic door lock releases.
+`📱 *How to Enter and Exit the Door (QR Scanner):*
+• *To Enter:* Open your Student Dashboard at https://elitestudyzone.in/dashboard?tab=residencies&scan=1 during your booked slot and scan the QR code displayed on the entrance machine to unlock.
 • *To Exit:* Simply press the push-to-exit button mounted on the interior wall next to the door.
 
-Need to check your active PIN? Log in at: https://elitestudyzone.in/login`;
+Active only for your paid booking window!`;
     } else if (lower.includes("time") || lower.includes("timing") || lower.includes("hours") || lower.includes("open") || lower.includes("close")) {
       botReply = 
 `⏱️ *Elite Study Zone Timings:*
 • Standard Hours: *07:00 AM – 11:00 PM* (Open 7 Days a Week)
-• Dedicated Resident Members: *24/7 Unlimited Keypad Pass Access*
+• Dedicated Resident Members: *24/7 QR Code Door Scanner Access*
 • Silent Zone: Sub-38 dBA acoustic compliance maintained throughout.`;
     } else if (lower.includes("price") || lower.includes("rate") || lower.includes("fee") || lower.includes("cost") || lower.includes("hourly") || lower.includes("plan")) {
       botReply = 
@@ -106,7 +106,7 @@ Google Maps: https://maps.google.com/?q=Amrut+Nagar+Ghatkopar+West+Mumbai`;
 `👋 *Hello from Elite Study Zone AI Concierge!*
 I can help you with:
 1️⃣ *Wi-Fi Password* (type 'wifi')
-2️⃣ *Door Access PIN Help* (type 'door')
+2️⃣ *QR Door Scanner Help* (type 'door')
 3️⃣ *Center Timings* (type 'timings')
 4️⃣ *Rates & Plans* (type 'rates')
 5️⃣ *Location & Directions* (type 'location')
