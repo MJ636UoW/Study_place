@@ -6,6 +6,7 @@ import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 import { syncStudentWithFitFaat } from "@/lib/fitfaat";
 import { bookingsFixture } from "@/fixtures";
 import { getIstDateAndHour } from "@/lib/dateUtils";
+import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +28,24 @@ export async function GET(req: NextRequest) {
       const { isMongoAvailable } = await import("@/lib/hybridDb");
       if (await isMongoAvailable()) {
         const { Booking } = await import("@/models/Booking");
-        mongoBookings = await Booking.find({
+        const docs = await Booking.find({
           $or: [{ userEmail: userId.toLowerCase() }, { userId }],
         })
           .sort({ createdAt: -1 })
           .lean();
+
+        mongoBookings = docs.map((b: any) => {
+          if (b.status === "confirmed" && !b.qrPassToken) {
+            b.qrPassToken = generateCustomerQrToken({
+              bookingRef: b.bookingRef,
+              userEmail: b.userEmail,
+              seatId: b.seatId,
+              startDate: new Date(b.startDate).toISOString().split("T")[0],
+              endDate: new Date(b.endDate).toISOString().split("T")[0],
+            });
+          }
+          return b;
+        });
       }
     } catch {}
 
@@ -110,6 +124,15 @@ export async function POST(req: NextRequest) {
     const bookingRef = booking.bookingRef || booking.id || `ESZ-${Date.now()}`;
     const bookingHours = Number(booking.hours || 2);
     const amountPaise = Math.round(parseFloat(booking.totalPriceRupees || "99") * 100);
+    const qrPassToken = isPendingAdminApproval
+      ? ""
+      : generateCustomerQrToken({
+          bookingRef,
+          userEmail: email || "student@elitestudyzone.in",
+          seatId: booking.seatId || "desk-04",
+          startDate: bookingStartDate,
+          endDate: booking.endDate || bookingStartDate,
+        });
 
     // 1. Register into BookingEngine queue so the request appears in the Admin Portal under "Pending Intake"
     BookingEngine.addPendingUtrBooking({
@@ -162,6 +185,7 @@ export async function POST(req: NextRequest) {
             utrNumber: booking.utrNumber || "",
             doorPin: isPendingAdminApproval ? "" : doorPin,
             biometricPassCode: isPendingAdminApproval ? "" : doorPin,
+            qrPassToken,
             fitfaatUserId: existingFitFaatUserId,
             fitfaatSyncStatus: "pending",
           },
@@ -196,6 +220,7 @@ export async function POST(req: NextRequest) {
         endDate: booking.endDate,
         amountRupees: booking.totalPriceRupees || "99.00",
         doorPin,
+        qrPassToken,
       }).catch((e) => console.warn("[Booking Dispatch] Email dispatch error:", e));
     }
 
@@ -204,6 +229,7 @@ export async function POST(req: NextRequest) {
         phone,
         name,
         passCode: doorPin,
+        qrPassToken,
         seatOrPass: booking.seatLabel || "Dedicated Workstation",
         slotOrDates: `${booking.startDate || ""} to ${booking.endDate || ""}`,
         amountRupees: String(booking.totalPriceRupees || "99.00"),
@@ -214,6 +240,7 @@ export async function POST(req: NextRequest) {
         mobile: phone,
         email: email || "",
         biometricPin: doorPin,
+        qrPassToken,
         planDuration: booking.tierName,
         hours: bookingHours,
         seatId: booking.seatId,

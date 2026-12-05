@@ -299,6 +299,7 @@ interface SyncStudentParams {
   mobile: string;
   email?: string;
   biometricPin?: string;
+  qrPassToken?: string;
   planDuration?: string;
   hours?: number;
   seatId?: string;
@@ -334,6 +335,7 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
     mobile,
     email = "",
     biometricPin,
+    qrPassToken,
     planDuration,
     hours,
     seatId,
@@ -446,7 +448,7 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
     rawTrace.purchaseSlot = slotRes.data;
 
     // ------------------------------------------------------------------
-    // STEP 3: Sync Student + Website-Generated Door PIN to eSSL Keypad
+    // STEP 3: Sync Student + Unique Time-Slot QR Pass to FitFaat / eSSL Machine
     // ------------------------------------------------------------------
     const bioRes = await fitfaatPost("/Api/Web/User_Biometric", {
       MasterId: FITFAAT_CONFIG.masterId,
@@ -455,6 +457,8 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       Type: "Add",
       DeviceNo: FITFAAT_CONFIG.deviceId,
       GymUserMembershipId: gymUserMembershipId,
+      QrCode: qrPassToken || "",
+      CardNo: qrPassToken || "",
       Pin: biometricPin || "",
       BiometricPin: biometricPin || "",
       Passcode: biometricPin || "",

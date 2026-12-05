@@ -259,6 +259,9 @@ export default function AdminPage() {
     timestamp: string;
   }>>([]);
   const [isSavingQrConfig, setIsSavingQrConfig] = useState(false);
+  const [testCustomerQrInput, setTestCustomerQrInput] = useState("");
+  const [testCustomerQrResult, setTestCustomerQrResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [isTestingCustomerQr, setIsTestingCustomerQr] = useState(false);
   const [heroImageUrlInput, setHeroImageUrlInput] = useState("/videos/center-entrance-poster.jpg");
   const [galleryImagesInput, setGalleryImagesInput] = useState("/workstations/seat-09.jpg, /workstations/seat-10.jpg, /workstations/seat-14.jpg");
   const [hourlyRateInput, setHourlyRateInput] = useState(49);
@@ -1172,6 +1175,72 @@ export default function AdminPage() {
           </div>
 
           {/* Table: Real-Time QR Door Scan Activity Ledger */}
+          <div className="p-5 border border-slate-200 bg-slate-50 rounded-lg space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-sans font-bold text-sm text-charcoal-900">
+                  Door Machine QR Verification Endpoint & Tester
+                </h3>
+                <p className="text-xs text-charcoal-600 font-sans">
+                  When the door machine scans a customer&apos;s QR code (<code className="font-mono">ESZQR-...</code>), send it to{" "}
+                  <code className="font-mono bg-white px-1.5 py-0.5 border border-slate-200 rounded">
+                    POST /api/door/verify-qr
+                  </code>{" "}
+                  (or <code className="font-mono">GET /api/door/verify-qr?code=...</code>) to verify payment + booked time limit.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={testCustomerQrInput}
+                onChange={(e) => setTestCustomerQrInput(e.target.value)}
+                placeholder="Paste customer QR payload (e.g. ESZQR-HLD-2026-3666-...)"
+                className="flex-1 px-3 py-2 text-xs font-mono border border-charcoal-300 rounded bg-white"
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={isTestingCustomerQr}
+                onClick={async () => {
+                  if (!testCustomerQrInput.trim()) return showToast("Paste a customer QR token to verify.");
+                  setIsTestingCustomerQr(true);
+                  setTestCustomerQrResult(null);
+                  try {
+                    const res = await fetch("/api/door/verify-qr", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ qrCode: testCustomerQrInput.trim() }),
+                    });
+                    const data = await res.json();
+                    setTestCustomerQrResult({ ok: Boolean(res.ok && data.unlocked), message: data.message || "Checked." });
+                    const rLogs = await fetch("/api/door/qr-unlock");
+                    const dLogs = await rLogs.json();
+                    if (Array.isArray(dLogs?.logs)) setQrDoorLogs(dLogs.logs);
+                  } catch {
+                    setTestCustomerQrResult({ ok: false, message: "Network error verifying QR." });
+                  } finally {
+                    setIsTestingCustomerQr(false);
+                  }
+                }}
+              >
+                Verify Customer QR
+              </Button>
+            </div>
+            {testCustomerQrResult && (
+              <div
+                className={`p-3 rounded border text-xs font-mono ${
+                  testCustomerQrResult.ok
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                    : "bg-rose-50 border-rose-300 text-rose-900"
+                }`}
+              >
+                {testCustomerQrResult.ok ? "✅ UNLOCKED: " : "❌ BLOCKED: "}
+                {testCustomerQrResult.message}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="font-sans font-bold text-sm text-charcoal-900">

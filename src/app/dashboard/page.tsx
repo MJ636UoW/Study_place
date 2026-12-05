@@ -61,6 +61,7 @@ interface ReservationItem {
   totalPriceRupees: string;
   holdExpiresAt?: string | null;
   passCode?: string;
+  qrPassToken?: string;
 }
 
 interface NotificationItem {
@@ -241,6 +242,7 @@ export default function DashboardPage() {
           totalPricePaise: b.amountPaise || 9900,
           totalPriceRupees: ((b.amountPaise || 9900) / 100).toFixed(2),
           passCode: b.status === "confirmed" ? (b.doorPin || b.biometricPassCode || b.bookingRef) : "Pending Admin Approval",
+          qrPassToken: b.status === "confirmed" ? (b.qrPassToken || "") : "",
         }));
         setReservations(mapped);
       }
@@ -959,29 +961,13 @@ export default function DashboardPage() {
             </div>
 
             <div className="p-6 bg-white border border-ivory-300 rounded-xl shadow-editorial space-y-2">
-              <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-500 font-bold block">
-                QR Code Door Scanner Security
-              </span>
-              <div className="font-mono text-xl text-charcoal-900 font-bold flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                <span>
-                  {approvedReservation
-                    ? activeWindowStatus?.isActiveNow
-                      ? "QR Door Scanner Active"
-                      : "QR Scheduled for Booked Slot"
-                    : "No Active QR Pass"}
-                </span>
-              </div>
-              <p className="text-xs text-charcoal-600 font-sans">
-                {approvedReservation
-                  ? activeWindowStatus?.reason || "Open the My Reservations tab to scan the entrance door QR code during your active time window. Press the interior push button to exit."
-                  : "Your time-slot QR door scanner unlocks automatically once your workstation booking is verified & payment is confirmed."}
-              </p>
-              {approvedReservation && (
-                <div className="text-[11px] font-mono text-emerald-700 font-bold pt-1">
-                  Window: {activeWindowStatus?.windowLabel}
-                </div>
-              )}
+              <QrDoorScanner
+                hasPendingReservation={hasPendingReservation}
+                approvedReservation={approvedReservation}
+                windowStatus={activeWindowStatus}
+                customerName={profileName}
+                onScanSuccess={() => refreshMemberData(profileEmail)}
+              />
             </div>
           </div>
 

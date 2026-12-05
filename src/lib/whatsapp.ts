@@ -115,17 +115,21 @@ export async function sendWhatsAppBookingPass(params: {
   phone: string;
   name: string;
   passCode: string;
+  qrPassToken?: string;
   seatOrPass: string;
   slotOrDates: string;
   amountRupees?: string;
 }): Promise<WhatsAppDispatchResult> {
-  const { phone, name, seatOrPass, slotOrDates, amountRupees } = params;
+  const { phone, name, qrPassToken, seatOrPass, slotOrDates, amountRupees } = params;
+  const qrLink = qrPassToken
+    ? `https://elitestudyzone.in/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
+    : "https://elitestudyzone.in/dashboard?tab=profile";
 
   const text = 
-`🏛️ *ELITE STUDY ZONE - Payment Confirmed & QR Door Scanner Ready*
+`🏛️ *ELITE STUDY ZONE - Payment Confirmed & Personal Door QR Issued*
 Hello *${name || "Scholar"}*, your payment has been verified and workstation allocated!
 
-📱 *Access Method:* Time-Slot QR Code Scanner (No PIN Code)
+📱 *Access Method:* Personal Time-Slot QR Code (No PIN Required)
 💺 *Workstation:* ${seatOrPass}
 ⏱️ *Active Time Slot / Dates:* ${slotOrDates}
 ${amountRupees ? `💳 *Amount Paid:* ₹${amountRupees}\n` : ""}\
@@ -134,7 +138,7 @@ ${amountRupees ? `💳 *Amount Paid:* ₹${amountRupees}\n` : ""}\
 📍 *Location:* Amrut Nagar, Near Shreyas Cinema, Ghatkopar West, Mumbai
 
 👉 *How to Enter & Exit:*
-• Entry: Open https://elitestudyzone.in/dashboard?tab=residencies&scan=1 during your active slot and scan the QR code displayed on the entrance door machine.
+• Entry: Show your unique QR pass (${qrLink}) or open https://elitestudyzone.in/dashboard?tab=profile and hold your QR in front of the door machine scanner during your booked slot.
 • Exit: Press the green push-to-exit button inside next to the door.
 
 Have a focused study session!`;

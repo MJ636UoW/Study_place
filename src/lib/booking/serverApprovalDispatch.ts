@@ -3,6 +3,7 @@ import { syncStudentWithFitFaat, type FitFaatSyncResult } from "@/lib/fitfaat";
 import { sendBookingConfirmationEmail } from "@/lib/mailer";
 import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 import { Booking } from "@/models/Booking";
+import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 import type { ApprovedUtrBookingPayload } from "./bookingEngine";
 
 /**
@@ -34,6 +35,13 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
   } = payload;
 
   const amountRupees = ((totalPricePaise || 9900) / 100).toFixed(2);
+  const qrPassToken = generateCustomerQrToken({
+    bookingRef,
+    userEmail,
+    seatId,
+    startDate,
+    endDate,
+  });
 
   let existingFitFaatUserId = "";
   let studentUser: any = null;
@@ -61,6 +69,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
         mobile: userPhone,
         email: userEmail,
         biometricPin: doorPin,
+        qrPassToken,
         planDuration: planId,
         hours,
         seatId,
@@ -107,6 +116,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
           utrNumber: utrNumber || "",
           doorPin,
           biometricPassCode: doorPin,
+          qrPassToken,
           fitfaatUserId: fitfaatResult?.fitfaatUserId || existingFitFaatUserId || "",
           fitfaatMembershipId: fitfaatResult?.fitfaatMembershipId ?? null,
           fitfaatMembershipHoursId: fitfaatResult?.fitfaatMembershipHoursId ?? null,
@@ -134,6 +144,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       endDate,
       amountRupees,
       doorPin,
+      qrPassToken,
     }).catch((e) => console.warn("[Admin Approval Email] Error:", e));
   }
 
@@ -142,6 +153,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       phone: userPhone,
       name: userName,
       passCode: doorPin,
+      qrPassToken,
       seatOrPass: seatLabel,
       slotOrDates: `${startDate} to ${endDate}`,
       amountRupees,

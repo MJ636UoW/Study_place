@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { QrCode, Camera, Lock, CheckCircle2, AlertTriangle, X, ShieldCheck, Clock } from "lucide-react";
+import { QrCode, Camera, Lock, CheckCircle2, AlertTriangle, X, ShieldCheck, Clock, Maximize2 } from "lucide-react";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
 import { Button } from "@/components/ui/Button";
 import type { BookingTimeWindowStatus } from "@/lib/dateUtils";
@@ -17,6 +17,7 @@ interface ApprovedBookingInfo {
   hours?: number;
   startHour?: number | null;
   dailySlot?: string;
+  qrPassToken?: string;
 }
 
 interface QrDoorScannerProps {
@@ -37,7 +38,7 @@ export function QrDoorScanner({
   onScanSuccess,
 }: QrDoorScannerProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [showPassQr, setShowPassQr] = useState(false);
+  const [fullScreenQrOpen, setFullScreenQrOpen] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -201,70 +202,118 @@ export function QrDoorScanner({
   }
 
   const isActiveNow = Boolean(windowStatus?.isActiveNow);
-  const studentPassPayload = `ESZ-PASS|${approvedReservation.bookingRef}|${approvedReservation.seatId}|${windowStatus?.windowLabel || approvedReservation.startDate}`;
+  const studentPassPayload =
+    approvedReservation.qrPassToken ||
+    `ESZQR-${approvedReservation.bookingRef}-${approvedReservation.seatId}`;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <span className="text-[10px] uppercase font-mono tracking-widest text-forest-800 font-semibold flex items-center gap-1.5">
         <QrCode className="w-3.5 h-3.5" />
-        <span>QR Code Door Scanner • Exit via Push Button</span>
+        <span>Personal Door Access QR • Exit via Push Button</span>
       </span>
 
       <div className="flex flex-wrap items-center gap-2">
         {isActiveNow ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-mono font-bold">
             <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            QR Scanner Unlocked (Active Slot)
+            QR Pass Active Now (Show at Door Machine)
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-mono font-bold">
             <Clock className="w-4 h-4 text-amber-700" />
-            Scanner Locked Outside Slot
+            QR Locked Outside Booked Slot
           </span>
         )}
       </div>
 
-      <p className="text-xs text-charcoal-700 font-sans">
-        {windowStatus?.reason || "Active during your booked study window."}
-      </p>
+      {isActiveNow ? (
+        <div className="p-3 bg-white border border-forest-300 rounded-xl inline-flex items-center gap-4 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setFullScreenQrOpen(true)}
+            className="shrink-0 p-1.5 bg-white rounded-lg border border-ivory-200 hover:border-emerald-500 transition-colors"
+            title="Tap to enlarge QR for door scanner"
+          >
+            <QrCodeSvg value={studentPassPayload} size={112} />
+          </button>
+          <div className="space-y-1.5 text-left">
+            <div className="text-xs font-serif font-bold text-charcoal-900">
+              {customerName || "Verified Scholar"} • {approvedReservation.seatLabel}
+            </div>
+            <div className="text-[11px] font-mono text-emerald-800 font-bold">
+              {windowStatus?.windowLabel}
+            </div>
+            <p className="text-[11px] text-charcoal-600 font-sans leading-snug">
+              Show this QR code to the entrance door scanner machine to unlock entry.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-0.5">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setFullScreenQrOpen(true)}
+                className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Full-Screen Door QR</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={startCameraScanner}
+                className="flex items-center gap-1"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Scan Machine QR</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-1">
+          <div className="text-xs font-mono font-bold text-amber-950 flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5" />
+            <span>QR Hidden Until Active Window: {windowStatus?.windowLabel}</span>
+          </div>
+          <p className="text-xs text-amber-900 font-sans">
+            {windowStatus?.reason || "Your unique door QR activates automatically during your booked time slot."}
+          </p>
+        </div>
+      )}
 
-      <div className="flex flex-wrap gap-2 pt-1">
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          disabled={!isActiveNow}
-          onClick={startCameraScanner}
-          className={
-            isActiveNow
-              ? "bg-emerald-700 hover:bg-emerald-600 text-white font-bold flex items-center gap-1.5"
-              : "opacity-50 cursor-not-allowed flex items-center gap-1.5"
-          }
+      {fullScreenQrOpen && isActiveNow && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4"
+          onClick={() => setFullScreenQrOpen(false)}
         >
-          <Camera className="w-4 h-4" />
-          <span>{isActiveNow ? "Scan Door Machine QR" : "Scanner Disabled"}</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!isActiveNow}
-          onClick={() => setShowPassQr((v) => !v)}
-          className="flex items-center gap-1.5"
-        >
-          <QrCode className="w-4 h-4" />
-          <span>{showPassQr ? "Hide My QR Pass" : "Show My QR Pass"}</span>
-        </Button>
-      </div>
-
-      {showPassQr && isActiveNow && (
-        <div className="mt-3 p-4 bg-white border border-forest-300 rounded-lg inline-flex flex-col items-center gap-2 shadow-sm">
-          <QrCodeSvg value={studentPassPayload} size={148} />
-          <div className="text-[10px] font-mono text-charcoal-600 text-center">
-            {customerName && <div className="font-bold text-charcoal-900">{customerName}</div>}
-            <div className="font-bold text-forest-900">{approvedReservation.bookingRef}</div>
-            <div>{windowStatus?.windowLabel}</div>
+          <div
+            className="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border-4 border-emerald-500"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-ivory-200 pb-2">
+              <span className="text-xs font-mono uppercase font-bold text-emerald-800">
+                Hold QR in Front of Door Machine
+              </span>
+              <button
+                type="button"
+                onClick={() => setFullScreenQrOpen(false)}
+                className="p-1 rounded hover:bg-ivory-200 text-charcoal-600"
+                aria-label="Close full-screen QR"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex justify-center p-3 bg-white rounded-xl border border-ivory-300">
+              <QrCodeSvg value={studentPassPayload} size={240} />
+            </div>
+            <div className="space-y-0.5 font-mono text-xs text-charcoal-700">
+              <div className="font-bold text-charcoal-900 text-sm">{customerName || "Verified Member"}</div>
+              <div className="text-forest-800 font-bold">{approvedReservation.bookingRef}</div>
+              <div>{approvedReservation.seatLabel}</div>
+              <div className="text-emerald-700 font-bold">{windowStatus?.windowLabel} IST</div>
+            </div>
           </div>
         </div>
       )}

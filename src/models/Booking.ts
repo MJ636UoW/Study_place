@@ -20,6 +20,7 @@ export interface IBooking extends Document {
   utrNumber?: string;
   doorPin?: string;
   biometricPassCode?: string;
+  qrPassToken?: string;
   fitfaatUserId?: string;
   fitfaatMembershipId?: number;
   fitfaatMembershipHoursId?: number;
@@ -52,6 +53,7 @@ const BookingSchema: Schema<IBooking> = new Schema(
     utrNumber: { type: String, default: "" },
     doorPin: { type: String, default: "" },
     biometricPassCode: { type: String, default: "" },
+    qrPassToken: { type: String, default: "" },
     fitfaatUserId: { type: String, default: "" },
     fitfaatMembershipId: { type: Number, default: null },
     fitfaatMembershipHoursId: { type: Number, default: null },

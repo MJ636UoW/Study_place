@@ -259,6 +259,7 @@ export async function sendBookingConfirmationEmail(params: {
   endDate?: string;
   amountRupees: string;
   doorPin?: string;
+  qrPassToken?: string;
   siteUrl?: string;
 }) {
   const {
@@ -271,10 +272,14 @@ export async function sendBookingConfirmationEmail(params: {
     startDate,
     endDate,
     amountRupees,
+    qrPassToken,
     siteUrl = "https://elitestudyzone.in",
   } = params;
 
   const slotDates = endDate && endDate !== startDate ? `${startDate} to ${endDate}` : startDate;
+  const qrImgSrc = qrPassToken
+    ? `${siteUrl}/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
+    : "";
 
   const html = `
     <!DOCTYPE html>
@@ -304,18 +309,23 @@ export async function sendBookingConfirmationEmail(params: {
           </div>
           <div class="content">
             <div style="text-align: center;">
-              <span class="badge">&#10003; Payment Successful &bull; QR Door Scanner Active</span>
+              <span class="badge">&#10003; Payment Successful &bull; Personal QR Door Pass Ready</span>
             </div>
             <h2 style="font-size: 20px; margin: 12px 0 6px 0; color: #0f172a; text-align: center;">Payment Confirmed & Workstation Allocated, ${name}!</h2>
             <p style="font-size: 13px; text-align: center; color: #64748b; margin-bottom: 24px;">Booking Reference: <strong>${bookingRef}</strong></p>
 
             <div class="pin-card">
-              <p style="margin: 0 0 8px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">QR Code Door Access Enabled</p>
-              <div style="font-size: 22px; font-weight: 800; letter-spacing: 1px; color: #10b981; font-family: sans-serif; margin: 6px 0;">SCAN AT ENTRANCE DOOR</div>
+              <p style="margin: 0 0 10px 0; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #94a3b8; font-weight: 600;">Your Unique Door Access QR Code</p>
+              ${
+                qrImgSrc
+                  ? `<img src="${qrImgSrc}" alt="Your Unique Door QR Code" width="210" height="210" style="display:block;margin:0 auto 12px auto;border-radius:10px;background:#ffffff;padding:8px;" />`
+                  : ""
+              }
+              <div style="font-size: 18px; font-weight: 800; letter-spacing: 0.5px; color: #10b981; font-family: sans-serif; margin: 6px 0;">SHOW THIS QR AT DOOR MACHINE</div>
               <p style="margin: 8px 0 14px 0; font-size: 12px; color: #cbd5e1; line-height: 1.5;">
-                Your customer QR Door Scanner is unlocked exclusively for your booked slot (<strong>${slotDates}</strong>). Point your scanner at the QR displayed on the door machine upon arrival.
+                This QR code is generated exclusively for <strong>${name}</strong> and is valid only during your booked slot (<strong>${slotDates}</strong> &bull; ${timeSlotOrDuration}). Show it to the door machine scanner to unlock entry.
               </p>
-              <a href="${siteUrl}/dashboard?tab=residencies&scan=1" style="display: inline-block; background-color: #10b981; color: #0f172a !important; padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none;">Open Door QR Scanner &rarr;</a>
+              <a href="${siteUrl}/dashboard?tab=profile" style="display: inline-block; background-color: #10b981; color: #0f172a !important; padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none;">View QR Pass in My Profile &rarr;</a>
               <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
             </div>
 

@@ -76,11 +76,11 @@ export async function POST(req: NextRequest) {
 Enjoy seamless studying!`;
     } else if (lower.includes("door") || lower.includes("pin") || lower.includes("code") || lower.includes("keypad") || lower.includes("qr") || lower.includes("scan") || lower.includes("unlock") || lower.includes("exit")) {
       botReply = 
-`📱 *How to Enter and Exit the Door (QR Scanner):*
-• *To Enter:* Open your Student Dashboard at https://elitestudyzone.in/dashboard?tab=residencies&scan=1 during your booked slot and scan the QR code displayed on the entrance machine to unlock.
+`📱 *How to Enter and Exit the Door (Personal QR Pass):*
+• *To Enter:* Check your booking confirmation email or open https://elitestudyzone.in/dashboard?tab=profile during your booked time slot and show your personal QR code to the door machine scanner to unlock.
 • *To Exit:* Simply press the push-to-exit button mounted on the interior wall next to the door.
 
-Active only for your paid booking window!`;
+Your QR code is active only during your paid booking window!`;
     } else if (lower.includes("time") || lower.includes("timing") || lower.includes("hours") || lower.includes("open") || lower.includes("close")) {
       botReply = 
 `⏱️ *Elite Study Zone Timings:*
