@@ -23,7 +23,7 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent, avail: SeatAvailability) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      if (avail.status !== "unavailable") {
+      if (avail.status === "available") {
         onSelectSeat(avail.seat);
       }
     }
@@ -48,14 +48,14 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
 
           {/* Temporarily Held */}
           <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 bg-amber-100 border-2 border-amber-600 border-dashed rounded-sm" />
-            <span className="text-amber-800">Temporarily Held</span>
+            <span className="w-3.5 h-3.5 bg-amber-100 border-2 border-amber-500 border-dashed rounded-sm opacity-75" />
+            <span className="text-amber-800">Hold / In Review (Locked)</span>
           </div>
 
-          {/* Unavailable / Booked */}
+          {/* Unavailable / Booked & Frozen */}
           <div className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 bg-slate-200 border border-slate-400 opacity-60 rounded-sm" />
-            <span className="text-slate-500">Booked / Occupied</span>
+            <span className="w-3.5 h-3.5 bg-slate-300 border border-slate-400 opacity-70 rounded-sm" />
+            <span className="text-slate-600 font-semibold">Taken / Frozen for Slot</span>
           </div>
         </div>
 
@@ -207,19 +207,21 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
             const isSelected = selectedSeatId === seat.id;
             const isUnavailable = status === "unavailable";
             const isHeld = status === "temporarily_held";
+            const isFrozen = isUnavailable || isHeld;
 
-            // Visual styles exactly aligned with architectural blueprint
-            let rectFill = "#EFF6FF"; // Soft brand blue fill
+            // Visual styles: Frozen grey/slate-blue look for confirmed bookings & locked holds
+            let rectFill = "#EFF6FF"; // Soft brand blue fill for open desks
             let rectStroke = "#0B2545"; // Deep navy
             let rectStrokeWidth = 2.5;
             let textFill = "#0B2545";
             let dashArray = undefined;
 
             if (isUnavailable) {
-              rectFill = "url(#hatch-unavailable-desk)";
+              rectFill = "#E2E8F0"; // Frosted slate grey-blue frozen look
               rectStroke = "#94A3B8";
               rectStrokeWidth = 1.5;
               textFill = "#64748B";
+              dashArray = "3 2";
             } else if (isSelected) {
               rectFill = "#0B2545";
               rectStroke = "#2563EB";
@@ -237,22 +239,22 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
               <g
                 key={seat.id}
                 role="button"
-                tabIndex={isUnavailable ? -1 : 0}
-                aria-disabled={isUnavailable}
+                tabIndex={isFrozen ? -1 : 0}
+                aria-disabled={isFrozen}
                 aria-pressed={isSelected}
                 aria-label={`Workstation ${seat.seatNumber}: ${seat.name}, ${seat.zone}. Status: ${status}. ${
                   statusMessage || ""
                 }`}
                 onClick={() => {
-                  if (!isUnavailable) onSelectSeat(seat);
+                  if (!isFrozen) onSelectSeat(seat);
                 }}
                 onKeyDown={(e) => handleKeyDown(e, avail)}
                 onMouseEnter={() => setHoveredSeat(avail)}
                 onMouseLeave={() => setHoveredSeat(null)}
                 className={clsx(
                   "transition-all duration-150 outline-none",
-                  isUnavailable
-                    ? "cursor-not-allowed opacity-75"
+                  isFrozen
+                    ? "cursor-not-allowed opacity-60"
                     : "cursor-pointer hover:opacity-95 active:scale-[0.99]",
                   "focus-visible:ring-2 focus-visible:ring-blue-600"
                 )}
@@ -314,19 +316,19 @@ export const SvgRoomMap: React.FC<SvgRoomMapProps> = ({
                       : isHeld
                       ? "#B45309"
                       : isUnavailable
-                      ? "#64748B"
+                      ? "#475569"
                       : "#2563EB"
                   }
-                  fontSize="7.5"
+                  fontSize="7"
                   fontFamily="monospace"
                   fontWeight="700"
                   letterSpacing="0.06em"
                 >
-                  {isSelected ? "SELECTED" : isHeld ? "HELD" : isUnavailable ? "BOOKED" : "AVAILABLE"}
+                  {isSelected ? "SELECTED" : isHeld ? "HELD/REVIEW" : isUnavailable ? "TAKEN/FROZEN" : "AVAILABLE"}
                 </text>
 
-                {/* Desk Photo Indicator Badge (small camera/verified dot for mapped chair photos) */}
-                {seat.photoUrl && !isSelected && (
+                {/* Desk Photo Indicator Badge (hidden when frozen/taken so inactive desks stay muted) */}
+                {seat.photoUrl && !isSelected && !isFrozen && (
                   <circle
                     cx={seat.mapX + seat.mapWidth - 9}
                     cy={seat.mapY + 9}

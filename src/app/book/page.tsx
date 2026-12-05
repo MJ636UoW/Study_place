@@ -325,11 +325,23 @@ function BookContent() {
         startDate,
         endDate: calculatedEndDate,
         duration: durationTypeForEngine,
+        hours: dailyHours,
+        startHour,
+        dailySlot: timeSlotLabel,
       })
       .then((data) => {
         if (!cancelled) {
           setAvailabilities(data);
           setIsLoading(false);
+          setSelectedSeat((prev) => {
+            if (!prev) return null;
+            const updated = data.find((d) => d.seat.id === prev.id);
+            if (updated && updated.status !== "available") {
+              setIsInspectorOpen(false);
+              return null;
+            }
+            return prev;
+          });
         }
       })
       .catch(() => {
@@ -346,6 +358,10 @@ function BookContent() {
 
   // Handle seat selection + real-time FitFaat availability check
   const handleSelectSeat = (seat: Seat) => {
+    const liveMatch = availabilities.find((a) => a.seat.id === seat.id);
+    if (liveMatch && liveMatch.status !== "available") {
+      return;
+    }
     setSelectedSeat(seat);
     setIsInspectorOpen(true);
     setFitfaatSlotStatus(null);
@@ -418,7 +434,7 @@ function BookContent() {
         a.seat.id === initialSeatParam ||
         a.seat.seatNumber === initialSeatParam.replace(/^seat-0?/, "")
     );
-    if (match && match.status !== "unavailable") {
+    if (match && match.status === "available") {
       setSelectedSeat(match.seat);
       setIsInspectorOpen(true);
     }

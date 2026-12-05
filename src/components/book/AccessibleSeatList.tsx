@@ -25,7 +25,7 @@ export const AccessibleSeatList: React.FC<AccessibleSeatListProps> = ({
   const [onlyAvailable, setOnlyAvailable] = useState<boolean>(false);
 
   const filtered = availabilities.filter(({ seat, status }) => {
-    if (onlyAvailable && status === "unavailable") return false;
+    if (onlyAvailable && status !== "available") return false;
     if (zoneFilter === "all") return true;
     return seat.zone === zoneFilter;
   });
@@ -96,6 +96,7 @@ export const AccessibleSeatList: React.FC<AccessibleSeatListProps> = ({
             const isSelected = selectedSeatId === seat.id;
             const isUnavailable = status === "unavailable";
             const isHeld = status === "temporarily_held";
+            const isFrozen = isUnavailable || isHeld;
 
             return (
               <div
@@ -105,7 +106,9 @@ export const AccessibleSeatList: React.FC<AccessibleSeatListProps> = ({
                   isSelected
                     ? "border-forest-900 bg-forest-50/50 shadow-editorial ring-1 ring-forest-900"
                     : isUnavailable
-                    ? "border-ivory-200 bg-ivory-100/40 opacity-70"
+                    ? "border-slate-300 bg-slate-100/90 opacity-65 select-none"
+                    : isHeld
+                    ? "border-amber-300 bg-amber-50/60 opacity-75 select-none"
                     : "border-ivory-300 bg-ivory-50 hover:border-charcoal-400"
                 )}
               >
@@ -128,9 +131,9 @@ export const AccessibleSeatList: React.FC<AccessibleSeatListProps> = ({
                         isSelected
                           ? "Selected Station"
                           : isUnavailable
-                          ? "Unavailable"
+                          ? "Taken / Frozen"
                           : isHeld
-                          ? "Temporarily Held"
+                          ? "Hold / Review"
                           : "Available"
                       }
                       size="sm"
@@ -199,12 +202,20 @@ export const AccessibleSeatList: React.FC<AccessibleSeatListProps> = ({
                   </span>
 
                   <Button
-                    variant={isSelected ? "primary" : isUnavailable ? "outline" : "secondary"}
+                    variant={isSelected ? "primary" : isFrozen ? "outline" : "secondary"}
                     size="sm"
-                    disabled={isUnavailable}
-                    onClick={() => onSelectSeat(seat)}
+                    disabled={isFrozen}
+                    onClick={() => {
+                      if (!isFrozen) onSelectSeat(seat);
+                    }}
                   >
-                    {isSelected ? "Station Selected" : isUnavailable ? "Unavailable" : "Inspect & Select"}
+                    {isSelected
+                      ? "Station Selected"
+                      : isUnavailable
+                      ? "Taken / Frozen"
+                      : isHeld
+                      ? "Hold / Pending"
+                      : "Inspect & Select"}
                   </Button>
                 </div>
               </div>

@@ -164,6 +164,58 @@ export function doIntervalsOverlap(s1: string, e1: string, s2: string, e2: strin
 }
 
 /**
+ * Normalize various desk identifiers ("12", "desk-12", "seat-12", "Workstation Desk 12")
+ * to canonical "seat-01" .. "seat-18" form when numeric.
+ */
+export function normalizeSeatId(raw: string): string {
+  const s = (raw || "").trim().toLowerCase();
+  const numMatch = s.match(/(\d{1,2})/);
+  if (numMatch) {
+    return `seat-${numMatch[1].padStart(2, "0")}`;
+  }
+  return s;
+}
+
+export interface SlotBounds {
+  startDate: string;
+  endDate?: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
+}
+
+function getDailyHourInterval(slot: SlotBounds): { start: number; end: number } {
+  const hrs = Number(slot.hours || 0);
+  const sHour = resolveStartHour(slot.startHour, slot.dailySlot);
+  if (sHour !== null && hrs > 0 && hrs < 15) {
+    return { start: sHour, end: Math.min(23, sHour + hrs) };
+  }
+  if (sHour !== null && hrs === 0) {
+    return { start: sHour, end: Math.min(23, sHour + 2) };
+  }
+  return { start: 7, end: 23 };
+}
+
+/**
+ * Checks whether two bookings overlap BOTH on calendar date range AND daily study hours (IST).
+ * Adjacent slots like 10:00-12:00 and 12:00-14:00 do NOT conflict; overlapping hours DO conflict.
+ */
+export function doDateAndTimeSlotsOverlap(a: SlotBounds, b: SlotBounds): boolean {
+  const aStart = (a.startDate || "").slice(0, 10);
+  const aEnd = (a.endDate || a.startDate || "").slice(0, 10);
+  const bStart = (b.startDate || "").slice(0, 10);
+  const bEnd = (b.endDate || b.startDate || "").slice(0, 10);
+
+  if (!aStart || !bStart || !doIntervalsOverlap(aStart, aEnd, bStart, bEnd)) {
+    return false;
+  }
+
+  const intA = getDailyHourInterval(a);
+  const intB = getDailyHourInterval(b);
+  return intA.start < intB.end && intB.start < intA.end;
+}
+
+/**
  * Get current date (YYYY-MM-DD) and hour (0-23) in Indian Standard Time (Asia/Kolkata)
  */
 export function getIstDateAndHour(): { todayStr: string; currentHour: number } {

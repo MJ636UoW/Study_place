@@ -5,8 +5,9 @@ import { sendBookingConfirmationEmail } from "@/lib/mailer";
 import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 import { syncStudentWithFitFaat } from "@/lib/fitfaat";
 import { bookingsFixture } from "@/fixtures";
-import { getIstDateAndHour } from "@/lib/dateUtils";
+import { getIstDateAndHour, normalizeSeatId } from "@/lib/dateUtils";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
+import { getLiveSeatsAvailability } from "@/lib/booking/seatAvailabilityServer";
 
 export const dynamic = "force-dynamic";
 
@@ -123,6 +124,28 @@ export async function POST(req: NextRequest) {
 
     const bookingRef = booking.bookingRef || booking.id || `ESZ-${Date.now()}`;
     const bookingHours = Number(booking.hours || 2);
+    const requestedSeatNorm = normalizeSeatId(booking.seatId || "seat-04");
+
+    // Prevent double-booking a workstation already confirmed or held for an overlapping date & time slot
+    const liveSeats = await getLiveSeatsAvailability({
+      startDate: bookingStartDate,
+      endDate: booking.endDate || bookingStartDate,
+      hours: bookingHours,
+      startHour: booking.startHour !== undefined ? Number(booking.startHour) : null,
+      dailySlot: booking.dailySlot || "",
+      excludeBookingRef: bookingRef,
+    });
+    const conflictSeat = liveSeats.find((s) => s.seat.id === requestedSeatNorm);
+    if (conflictSeat && (conflictSeat.status === "unavailable" || conflictSeat.status === "temporarily_held")) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "SEAT_FROZEN",
+          message: `${conflictSeat.seat.name} is already booked or held for this date & time slot (${conflictSeat.statusMessage || "frozen"}). Please select another open workstation or choose a different time slot.`,
+        },
+        { status: 409 }
+      );
+    }
     const amountPaise = Math.round(parseFloat(booking.totalPriceRupees || "99") * 100);
     const qrPassToken = isPendingAdminApproval
       ? ""

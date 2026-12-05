@@ -31,6 +31,9 @@ export interface AvailabilityQuery {
   startDate: string;
   endDate: string;
   duration: DurationType;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
   zoneFilter?: string;
 }
 
@@ -453,6 +456,32 @@ export class FixtureBookingAdapter implements BookingDataAdapter {
   }
 
   async checkAvailability(query: AvailabilityQuery): Promise<SeatAvailability[]> {
+    if (typeof window !== "undefined") {
+      try {
+        const params = new URLSearchParams({
+          startDate: query.startDate,
+          endDate: query.endDate,
+        });
+        if (query.hours !== undefined) params.set("hours", String(query.hours));
+        if (query.startHour !== undefined && query.startHour !== null) {
+          params.set("startHour", String(query.startHour));
+        }
+        if (query.dailySlot) params.set("dailySlot", query.dailySlot);
+
+        const res = await fetch(`/api/seats/availability?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.success && Array.isArray(data.availabilities)) {
+            return data.availabilities;
+          }
+        }
+      } catch {
+        // Fallback to local fixture check below if offline
+      }
+    }
+
     await new Promise((r) => setTimeout(r, 120));
 
     return this.seats.map((seat) => {
