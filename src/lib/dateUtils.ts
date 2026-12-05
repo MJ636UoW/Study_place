@@ -238,6 +238,142 @@ function formatHour12(h24: number): string {
   return `${String(h12).padStart(2, "0")}:00 ${suffix}`;
 }
 
+function formatMinutes12(totalMinutes: number): string {
+  const clamped = ((totalMinutes % 1440) + 1440) % 1440;
+  const h24 = Math.floor(clamped / 60);
+  const mins = clamped % 60;
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${String(mins).padStart(2, "0")} ${suffix}`;
+}
+
+export function formatIstDateOnly(ymd: string): string {
+  const parts = (ymd || "").slice(0, 10).split("-").map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return ymd;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
+  return dt.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function formatIstTimestamp(dateInput?: Date | string): string {
+  const dt = dateInput ? new Date(dateInput) : new Date();
+  const validDate = Number.isNaN(dt.getTime()) ? new Date() : dt;
+  const datePart = validDate.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const timePart = validDate.toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  return `${datePart}, ${timePart.toUpperCase()} IST`;
+}
+
+export function resolveStartHour(startHour?: number | null, dailySlot?: string): number | null {
+  if (startHour !== undefined && startHour !== null && !Number.isNaN(Number(startHour))) {
+    return Number(startHour);
+  }
+  if (dailySlot) {
+    const m = dailySlot.match(/(\d{1,2})(?::\d{2})?\s*(AM|PM)/i);
+    if (m) {
+      let h = parseInt(m[1], 10);
+      const ampm = m[2].toUpperCase();
+      if (ampm === "PM" && h < 12) h += 12;
+      if (ampm === "AM" && h === 12) h = 0;
+      return h;
+    }
+  }
+  return null;
+}
+
+export interface QrPassValidityDetails {
+  generatedAtLabel: string;
+  slotHoursLabel: string;
+  validFromLabel: string;
+  validUntilLabel: string;
+  durationLabel: string;
+  compactSummary: string;
+}
+
+/**
+ * Computes human-readable QR generation timestamp and exact IST validity/expiry details
+ * used consistently across Confirmation Emails, WhatsApp messages, and the Student Dashboard.
+ */
+export function describeQrPassValidity(booking: {
+  startDate: string;
+  endDate?: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
+  generatedAt?: Date | string;
+}): QrPassValidityDetails {
+  const startYmd = (booking.startDate || "").slice(0, 10) || getIstNowDetails().todayStr;
+  const endYmd = (booking.endDate || booking.startDate || startYmd).slice(0, 10);
+  const startDisp = formatIstDateOnly(startYmd);
+  const endDisp = formatIstDateOnly(endYmd);
+  const generatedAtLabel = formatIstTimestamp(booking.generatedAt);
+
+  const [sy, sm, sd] = startYmd.split("-").map(Number);
+  const [ey, em, ed] = endYmd.split("-").map(Number);
+  const totalDays =
+    sy && ey
+      ? Math.max(1, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000) + 1)
+      : 1;
+
+  const hours = Number(booking.hours || 0);
+  const startH = resolveStartHour(booking.startHour, booking.dailySlot);
+  const slotHours = hours > 0 && hours < 24 ? hours : 2;
+  const hasClockSlot = startH !== null && ((hours > 0 && hours < 24) || startYmd === endYmd);
+
+  if (hasClockSlot && startH !== null) {
+    const endH = Math.min(23, startH + slotHours);
+    const graceStartMin = Math.max(0, startH * 60 - 15);
+    const graceEndMin = Math.min(23 * 60 + 59, endH * 60 + 15);
+    const slotWindow = `${formatHour12(startH)} – ${formatHour12(endH)} IST`;
+
+    const validFromLabel = `${startDisp}, ${formatMinutes12(graceStartMin)} IST (Slot starts ${formatHour12(startH)})`;
+    const validUntilLabel = `${endDisp}, ${formatMinutes12(graceEndMin)} IST (Slot ends ${formatHour12(endH)})`;
+    const durationLabel =
+      totalDays === 1
+        ? `${slotHours} Hour${slotHours === 1 ? "" : "s"} (${startDisp}, ${slotWindow}, incl. ±15 min door grace)`
+        : `${totalDays} Days (${startDisp} to ${endDisp}) • ${slotHours} Hrs/Day (${slotWindow}, incl. ±15 min grace)`;
+
+    return {
+      generatedAtLabel,
+      slotHoursLabel: slotWindow,
+      validFromLabel,
+      validUntilLabel,
+      durationLabel,
+      compactSummary: `Generated: ${generatedAtLabel} • Available: ${durationLabel}`,
+    };
+  }
+
+  const slotHoursLabel = booking.dailySlot?.trim() || "07:00 AM – 11:00 PM IST (Full Day)";
+  const validFromLabel = `${startDisp}, 07:00 AM IST`;
+  const validUntilLabel = `${endDisp}, 11:00 PM IST`;
+  const durationLabel =
+    totalDays === 1
+      ? `Full Day (${startDisp}, 07:00 AM – 11:00 PM IST)`
+      : `${totalDays} Days (${startDisp} to ${endDisp}, expires ${endDisp} at 11:00 PM IST)`;
+
+  return {
+    generatedAtLabel,
+    slotHoursLabel,
+    validFromLabel,
+    validUntilLabel,
+    durationLabel,
+    compactSummary: `Generated: ${generatedAtLabel} • Available: ${durationLabel}`,
+  };
+}
+
 /**
  * Evaluate whether a confirmed booking is currently inside its active access window (IST).
  * Applies a 15-minute early/exit grace period around slotted hours.
@@ -254,16 +390,13 @@ export function evaluateBookingTimeWindow(booking: {
   const { todayStr, totalMinutes } = getIstNowDetails();
 
   const hours = Number(booking.hours || 0);
-  const hasStartHour =
-    booking.startHour !== undefined &&
-    booking.startHour !== null &&
-    !Number.isNaN(Number(booking.startHour));
-  const startH = hasStartHour ? Number(booking.startHour) : null;
+  const startH = resolveStartHour(booking.startHour, booking.dailySlot);
 
   const slotHours = hours > 0 && hours < 24 ? hours : 2;
+  const endH = startH !== null ? Math.min(23, startH + slotHours) : null;
   const windowLabel =
-    startH !== null
-      ? `${startYmd} • ${formatHour12(startH)} – ${formatHour12(startH + slotHours)}`
+    startH !== null && endH !== null
+      ? `${startYmd} • ${formatHour12(startH)} – ${formatHour12(endH)}`
       : startYmd === endYmd
         ? `${startYmd} (All Day)`
         : `${startYmd} to ${endYmd}`;
@@ -286,15 +419,15 @@ export function evaluateBookingTimeWindow(booking: {
     };
   }
 
-  if (startH !== null && (hours > 0 && hours < 24 || startYmd === endYmd)) {
+  if (startH !== null && endH !== null && ((hours > 0 && hours < 24) || startYmd === endYmd)) {
     const startMin = startH * 60 - 15; // 15-min check-in grace
-    const endMin = (startH + slotHours) * 60 + 15; // 15-min checkout grace
+    const endMin = endH * 60 + 15; // 15-min checkout grace
     if (totalMinutes < startMin) {
       return {
         isActiveNow: false,
         status: "upcoming",
         windowLabel,
-        reason: `QR scanner activates 15 mins before your slot (${formatHour12(startH)} – ${formatHour12(startH + slotHours)} IST).`,
+        reason: `QR scanner activates 15 mins before your slot (${formatHour12(startH)} – ${formatHour12(endH)} IST).`,
       };
     }
     if (totalMinutes > endMin) {
@@ -302,7 +435,7 @@ export function evaluateBookingTimeWindow(booking: {
         isActiveNow: false,
         status: "expired",
         windowLabel,
-        reason: `Today's ${formatHour12(startH)} – ${formatHour12(startH + slotHours)} IST slot has ended.`,
+        reason: `Today's ${formatHour12(startH)} – ${formatHour12(endH)} IST slot has ended.`,
       };
     }
   }

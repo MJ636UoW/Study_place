@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { QrCode, Camera, Lock, CheckCircle2, AlertTriangle, X, ShieldCheck, Clock, Maximize2 } from "lucide-react";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
 import { Button } from "@/components/ui/Button";
-import type { BookingTimeWindowStatus } from "@/lib/dateUtils";
+import { describeQrPassValidity, type BookingTimeWindowStatus } from "@/lib/dateUtils";
 
 interface ApprovedBookingInfo {
   id: string;
@@ -18,6 +18,8 @@ interface ApprovedBookingInfo {
   startHour?: number | null;
   dailySlot?: string;
   qrPassToken?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 interface QrDoorScannerProps {
@@ -205,6 +207,14 @@ export function QrDoorScanner({
   const studentPassPayload =
     approvedReservation.qrPassToken ||
     `ESZQR-${approvedReservation.bookingRef}-${approvedReservation.seatId}`;
+  const qrValidity = describeQrPassValidity({
+    startDate: approvedReservation.startDate,
+    endDate: approvedReservation.endDate,
+    hours: approvedReservation.hours,
+    startHour: approvedReservation.startHour,
+    dailySlot: approvedReservation.dailySlot,
+    generatedAt: approvedReservation.updatedAt || approvedReservation.createdAt,
+  });
 
   return (
     <div className="space-y-3">
@@ -242,6 +252,12 @@ export function QrDoorScanner({
           </div>
           <div className={`text-[11px] font-mono font-bold ${isActiveNow ? "text-emerald-800" : "text-amber-800"}`}>
             {windowStatus?.windowLabel} IST
+          </div>
+          <div className="text-[11px] text-charcoal-700 font-sans space-y-0.5 bg-slate-50 border border-slate-200 rounded-md p-2">
+            <div><strong>QR Generated:</strong> {qrValidity.generatedAtLabel}</div>
+            <div><strong>Available From:</strong> {qrValidity.validFromLabel}</div>
+            <div><strong>Valid Until:</strong> {qrValidity.validUntilLabel}</div>
+            <div><strong>Usable For:</strong> {qrValidity.durationLabel}</div>
           </div>
           <p className="text-[11px] text-charcoal-600 font-sans leading-snug">
             {isActiveNow
@@ -305,6 +321,12 @@ export function QrDoorScanner({
               <div className="text-forest-800 font-bold">{approvedReservation.bookingRef}</div>
               <div>{approvedReservation.seatLabel}</div>
               <div className="text-emerald-700 font-bold">{windowStatus?.windowLabel} IST</div>
+              <div className="text-[11px] text-charcoal-600 font-sans pt-1">
+                Generated: {qrValidity.generatedAtLabel}
+              </div>
+              <div className="text-[11px] text-charcoal-600 font-sans">
+                Valid: {qrValidity.validFromLabel} &rarr; {qrValidity.validUntilLabel}
+              </div>
               {!isActiveNow && (
                 <div className="text-[11px] text-amber-800 pt-1">
                   Door unlocks only during your active slot window.

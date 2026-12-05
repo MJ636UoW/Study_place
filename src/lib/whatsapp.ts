@@ -1,5 +1,6 @@
 import { isMongoAvailable } from "./hybridDb";
 import { AdminSettings } from "@/models/AdminSettings";
+import { describeQrPassValidity } from "@/lib/dateUtils";
 
 export interface WhatsAppDispatchResult {
   success: boolean;
@@ -118,12 +119,42 @@ export async function sendWhatsAppBookingPass(params: {
   qrPassToken?: string;
   seatOrPass: string;
   slotOrDates: string;
+  startDate?: string;
+  endDate?: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
+  qrGeneratedAt?: Date | string;
   amountRupees?: string;
 }): Promise<WhatsAppDispatchResult> {
-  const { phone, name, qrPassToken, seatOrPass, slotOrDates, amountRupees } = params;
+  const {
+    phone,
+    name,
+    qrPassToken,
+    seatOrPass,
+    slotOrDates,
+    startDate,
+    endDate,
+    hours,
+    startHour,
+    dailySlot,
+    qrGeneratedAt,
+    amountRupees,
+  } = params;
   const qrLink = qrPassToken
     ? `https://elitestudyzone.in/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
     : "https://elitestudyzone.in/dashboard?tab=profile";
+
+  const validity = startDate
+    ? describeQrPassValidity({
+        startDate,
+        endDate,
+        hours,
+        startHour,
+        dailySlot,
+        generatedAt: qrGeneratedAt,
+      })
+    : null;
 
   const text = 
 `🏛️ *ELITE STUDY ZONE - Payment Confirmed & Personal Door QR Issued*
@@ -131,7 +162,8 @@ Hello *${name || "Scholar"}*, your payment has been verified and workstation all
 
 📱 *Access Method:* Personal Time-Slot QR Code (No PIN Required)
 💺 *Workstation:* ${seatOrPass}
-⏱️ *Active Time Slot / Dates:* ${slotOrDates}
+⏱️ *Active Time Slot / Dates:* ${validity ? validity.slotHoursLabel : slotOrDates}
+${validity ? `🕒 *QR Generated At:* ${validity.generatedAtLabel}\n⏳ *Available From:* ${validity.validFromLabel}\n⌛ *Valid Until:* ${validity.validUntilLabel}\n📅 *Usable Duration:* ${validity.durationLabel}\n` : ""}\
 ${amountRupees ? `💳 *Amount Paid:* ₹${amountRupees}\n` : ""}\
 📶 *Center Wi-Fi:* EliteStudy_5G
 🔒 *Wi-Fi Password:* FocusQuiet2026

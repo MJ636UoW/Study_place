@@ -132,6 +132,8 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
     console.warn("[Admin Approval] MongoDB Booking persist error:", persistErr);
   }
 
+  const qrGeneratedAt = new Date();
+
   if (userEmail && userEmail.includes("@")) {
     sendBookingConfirmationEmail({
       to: userEmail,
@@ -142,6 +144,10 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       timeSlotOrDuration: planId || "Workstation Session",
       startDate,
       endDate,
+      hours,
+      startHour,
+      dailySlot,
+      qrGeneratedAt,
       amountRupees,
       doorPin,
       qrPassToken,
@@ -156,6 +162,12 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       qrPassToken,
       seatOrPass: seatLabel,
       slotOrDates: `${startDate} to ${endDate}`,
+      startDate,
+      endDate,
+      hours,
+      startHour,
+      dailySlot,
+      qrGeneratedAt,
       amountRupees,
     }).catch((e) => console.warn("[Admin Approval WhatsApp] Error:", e));
   }

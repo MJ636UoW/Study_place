@@ -62,6 +62,8 @@ interface ReservationItem {
   holdExpiresAt?: string | null;
   passCode?: string;
   qrPassToken?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 interface NotificationItem {
@@ -247,6 +249,8 @@ export default function DashboardPage() {
           totalPriceRupees: ((b.amountPaise || 9900) / 100).toFixed(2),
           passCode: b.status === "confirmed" ? (b.doorPin || b.biometricPassCode || b.bookingRef) : "Pending Admin Approval",
           qrPassToken: b.status === "confirmed" ? (b.qrPassToken || "") : "",
+          createdAt: b.createdAt ? new Date(b.createdAt).toISOString() : undefined,
+          updatedAt: b.updatedAt ? new Date(b.updatedAt).toISOString() : undefined,
         }));
         setReservations(mapped);
       }

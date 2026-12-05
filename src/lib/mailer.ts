@@ -1,5 +1,6 @@
 import type { Transporter } from "nodemailer";
 import { AdminSettings } from "@/models/AdminSettings";
+import { describeQrPassValidity } from "@/lib/dateUtils";
 
 interface SendEmailParams {
   to: string;
@@ -266,6 +267,10 @@ export async function sendBookingConfirmationEmail(params: {
   timeSlotOrDuration: string;
   startDate: string;
   endDate?: string;
+  hours?: number;
+  startHour?: number | null;
+  dailySlot?: string;
+  qrGeneratedAt?: Date | string;
   amountRupees: string;
   doorPin?: string;
   qrPassToken?: string;
@@ -280,12 +285,24 @@ export async function sendBookingConfirmationEmail(params: {
     timeSlotOrDuration,
     startDate,
     endDate,
+    hours,
+    startHour,
+    dailySlot,
+    qrGeneratedAt,
     amountRupees,
     qrPassToken,
     siteUrl = "https://elitestudyzone.in",
   } = params;
 
   const slotDates = endDate && endDate !== startDate ? `${startDate} to ${endDate}` : startDate;
+  const qrValidity = describeQrPassValidity({
+    startDate,
+    endDate,
+    hours,
+    startHour,
+    dailySlot,
+    generatedAt: qrGeneratedAt,
+  });
   const qrImgSrc = qrPassToken
     ? `${siteUrl}/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
     : "";
@@ -307,6 +324,7 @@ export async function sendBookingConfirmationEmail(params: {
           .details-table td.label { color: #64748b; font-weight: 500; width: 40%; }
           .details-table td.val { color: #0f172a; font-weight: 600; text-align: right; }
           .pin-card { background: #0f172a; color: #f8fafc; padding: 22px; border-radius: 10px; margin: 20px 0; text-align: center; border: 1px solid #334155; }
+          .validity-box { background: #1e293b; border: 1px solid #10b981; border-radius: 8px; padding: 12px 14px; margin: 12px 0 16px 0; text-align: left; font-size: 12px; line-height: 1.6; color: #e2e8f0; }
           .footer { background: #f8fafc; padding: 20px 28px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; line-height: 1.5; }
         </style>
       </head>
@@ -331,9 +349,18 @@ export async function sendBookingConfirmationEmail(params: {
                   : ""
               }
               <div style="font-size: 18px; font-weight: 800; letter-spacing: 0.5px; color: #10b981; font-family: sans-serif; margin: 6px 0;">SHOW THIS QR AT DOOR MACHINE</div>
-              <p style="margin: 8px 0 14px 0; font-size: 12px; color: #cbd5e1; line-height: 1.5;">
-                This QR code is generated exclusively for <strong>${name}</strong> and is valid only during your booked slot (<strong>${slotDates}</strong> &bull; ${timeSlotOrDuration}). Show it to the door machine scanner to unlock entry.
+              <p style="margin: 8px 0 12px 0; font-size: 12px; color: #cbd5e1; line-height: 1.5;">
+                This QR code is generated exclusively for <strong>${name}</strong> and is valid only during your booked slot. Show it to the door machine scanner to unlock entry.
               </p>
+
+              <div class="validity-box">
+                <div><strong style="color: #6ee7b7;">QR Generated Time:</strong> ${qrValidity.generatedAtLabel}</div>
+                <div><strong style="color: #6ee7b7;">Slot Timing:</strong> ${qrValidity.slotHoursLabel}</div>
+                <div><strong style="color: #6ee7b7;">Available From:</strong> ${qrValidity.validFromLabel}</div>
+                <div><strong style="color: #6ee7b7;">Valid Until (Expires):</strong> ${qrValidity.validUntilLabel}</div>
+                <div><strong style="color: #6ee7b7;">Total Validity Duration:</strong> ${qrValidity.durationLabel}</div>
+              </div>
+
               <a href="${siteUrl}/dashboard?tab=profile" style="display: inline-block; background-color: #10b981; color: #0f172a !important; padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none;">View QR Pass in My Profile &rarr;</a>
               <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
             </div>
@@ -349,7 +376,23 @@ export async function sendBookingConfirmationEmail(params: {
               </tr>
               <tr>
                 <td class="label">Plan / Time Slot</td>
-                <td class="val">${timeSlotOrDuration}</td>
+                <td class="val">${timeSlotOrDuration} &bull; ${qrValidity.slotHoursLabel}</td>
+              </tr>
+              <tr>
+                <td class="label">QR Generated Time</td>
+                <td class="val">${qrValidity.generatedAtLabel}</td>
+              </tr>
+              <tr>
+                <td class="label">Valid From</td>
+                <td class="val">${qrValidity.validFromLabel}</td>
+              </tr>
+              <tr>
+                <td class="label">Valid Until (Expires)</td>
+                <td class="val">${qrValidity.validUntilLabel}</td>
+              </tr>
+              <tr>
+                <td class="label">How Long Available</td>
+                <td class="val">${qrValidity.durationLabel}</td>
               </tr>
               <tr>
                 <td class="label">Valid Dates</td>

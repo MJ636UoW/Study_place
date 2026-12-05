@@ -207,6 +207,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const qrGeneratedAt = new Date();
+
     // 3. If pre-approved / instant walk-in: Dispatch immediately
     if (email && email.includes("@")) {
       sendBookingConfirmationEmail({
@@ -218,6 +220,10 @@ export async function POST(req: NextRequest) {
         timeSlotOrDuration: booking.tierName || "Custom Study Session",
         startDate: bookingStartDate,
         endDate: booking.endDate,
+        hours: bookingHours,
+        startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
+        dailySlot: booking.dailySlot || "",
+        qrGeneratedAt,
         amountRupees: booking.totalPriceRupees || "99.00",
         doorPin,
         qrPassToken,
@@ -232,6 +238,12 @@ export async function POST(req: NextRequest) {
         qrPassToken,
         seatOrPass: booking.seatLabel || "Dedicated Workstation",
         slotOrDates: `${booking.startDate || ""} to ${booking.endDate || ""}`,
+        startDate: bookingStartDate,
+        endDate: booking.endDate || bookingStartDate,
+        hours: bookingHours,
+        startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
+        dailySlot: booking.dailySlot || "",
+        qrGeneratedAt,
         amountRupees: String(booking.totalPriceRupees || "99.00"),
       }).catch((e) => console.warn("[WhatsApp] Booking pass dispatch error:", e));
 
