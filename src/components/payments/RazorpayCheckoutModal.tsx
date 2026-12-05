@@ -570,28 +570,30 @@ export function RazorpayCheckoutModal({
                 </div>
 
                 <div className="flex flex-wrap justify-center gap-2">
-                  <a
-                    href={liveUpiQrPayload}
-                    className="px-3.5 py-1.5 bg-[#5f259f] hover:bg-purple-800 text-white rounded-lg text-[11px] font-bold shadow-sm inline-flex items-center gap-1"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>Open PhonePe / GPay / UPI App (₹{amountRupeesClean})</span>
-                  </a>
                   {useUploadedQrImage && (
                     <a
                       href={merchantQrUrl}
                       download="elite-study-zone-bharatpe-qr.jpg"
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3 py-1.5 bg-white border border-charcoal-300 rounded-lg text-[11px] font-bold text-charcoal-800 hover:bg-slate-100"
+                      className="px-4 py-2 bg-[#5f259f] hover:bg-purple-800 text-white rounded-lg text-xs font-bold shadow-sm inline-flex items-center gap-1.5"
                     >
-                      Save BharatPe QR Image
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>Save BharatPe QR Image (Scan from Gallery)</span>
                     </a>
                   )}
                 </div>
 
-                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-950 font-sans text-left">
-                  <strong>Paying via BharatPe Merchant:</strong> Tap <em>Open PhonePe / GPay / UPI App</em> above, or scan the BharatPe QR / copy <strong>{merchantUpiId}</strong> below, then enter your 12-digit UTR to receive your Door QR.
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-950 font-sans text-left space-y-1">
+                  <div>
+                    <strong>How to Pay Cleanly (No Bank Decline):</strong>
+                  </div>
+                  <div>
+                    • <strong>Desktop / Another Phone:</strong> Scan the BharatPe QR above directly from PhonePe, Google Pay, or Paytm.
+                  </div>
+                  <div>
+                    • <strong>Same Phone:</strong> Tap <em>Save BharatPe QR Image</em> above → open PhonePe/GPay → choose <em>Upload / Scan from Gallery</em> (or copy <strong>{merchantUpiId}</strong> below and pay inside the app).
+                  </div>
                 </div>
 
                 {/* Payee & UPI ID Details Bar */}
