@@ -41,7 +41,8 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input, Textarea } from "@/components/ui/Input";
 import { RazorpayCheckoutModal } from "@/components/payments/RazorpayCheckoutModal";
 import { QrDoorScanner } from "@/components/QrDoorScanner";
-import { evaluateBookingTimeWindow } from "@/lib/dateUtils";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
+import { evaluateBookingTimeWindow, describeQrPassValidity } from "@/lib/dateUtils";
 
 interface ReservationItem {
   id: string;
@@ -516,7 +517,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex border-b border-ivory-300 gap-8 text-xs font-mono uppercase tracking-wider">
+      <div className="flex flex-wrap border-b border-ivory-300 gap-6 sm:gap-8 text-xs font-mono uppercase tracking-wider">
         <button
           onClick={() => setActiveTab("residencies")}
           className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
@@ -530,6 +531,30 @@ export default function DashboardPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab("profile")}
+          className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
+            activeTab === "profile"
+              ? "border-b-2 border-forest-900 text-forest-900"
+              : "text-charcoal-500 hover:text-charcoal-800"
+          }`}
+        >
+          <User className="w-4 h-4" />
+          <span>My Profile &amp; Door QR</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("attendance")}
+          className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
+            activeTab === "attendance"
+              ? "border-b-2 border-forest-900 text-forest-900"
+              : "text-charcoal-500 hover:text-charcoal-800"
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          <span>Door Entry Logs ({attendanceLogs.length})</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab("notifications")}
           className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
             activeTab === "notifications"
@@ -538,7 +563,7 @@ export default function DashboardPage() {
           }`}
         >
           <Mail className="w-4 h-4" />
-          <span>Durable Transactional Notifications ({notifications.length})</span>
+          <span>Notifications ({notifications.length})</span>
         </button>
       </div>
 
@@ -631,6 +656,40 @@ export default function DashboardPage() {
                           <span className="font-semibold text-charcoal-900">{item.endDate}</span>
                         </div>
                       </div>
+
+                      {/* Personal Unique Door QR for Paid Bookings */}
+                      {item.paymentStatus === "paid" && item.qrPassToken && (() => {
+                        const v = describeQrPassValidity({
+                          startDate: item.startDate,
+                          endDate: item.endDate,
+                          hours: item.hours,
+                          startHour: item.startHour,
+                          dailySlot: item.dailySlot,
+                          generatedAt: item.updatedAt || item.createdAt,
+                        });
+                        return (
+                          <div className="p-3 bg-white border border-emerald-300 rounded-lg flex items-center gap-3">
+                            <div className="shrink-0 p-1 bg-white border border-ivory-200 rounded">
+                              <QrCodeSvg value={item.qrPassToken} size={76} />
+                            </div>
+                            <div className="text-[11px] font-sans text-charcoal-700 space-y-0.5 min-w-0">
+                              <div className="font-mono font-bold text-emerald-800 uppercase text-[10px]">
+                                Your Unique Door QR Pass
+                              </div>
+                              <div><strong>Generated:</strong> {v.generatedAtLabel}</div>
+                              <div><strong>Valid:</strong> {v.validFromLabel}</div>
+                              <div><strong>Expires:</strong> {v.validUntilLabel}</div>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("profile")}
+                                className="text-forest-800 font-bold underline pt-0.5"
+                              >
+                                View Large QR in Profile &rarr;
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Next Action Box */}
                       <div className={`p-4 border ${nextAction.colorClass} space-y-2`}>
@@ -939,8 +998,8 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Allotted Time & Workstation Card */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Allotted Time & Workstation Summary Row */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="p-6 bg-forest-900 text-white rounded-xl shadow-editorial space-y-3">
               <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-300 font-bold block">
                 Allotted Study Hours
@@ -949,42 +1008,114 @@ export default function DashboardPage() {
                 {allocatedHours} Hours Remaining
               </div>
               <p className="text-xs text-forest-200 font-sans leading-relaxed">
-                Active Flexi-Pass valid for 30 days. Usable across all open hours (07:00 — 23:00).
+                Active sanctuary access across open hours (07:00 AM — 11:00 PM IST).
               </p>
               <div className="pt-2">
                 <Link
                   href="/book"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-forest-950 text-xs font-bold rounded-lg hover:bg-forest-50 transition-colors shadow-sm"
                 >
-                  <span>Top-Up Study Hours →</span>
+                  <span>Book Another Slot →</span>
                 </Link>
               </div>
             </div>
 
             <div className="p-6 bg-white border border-ivory-300 rounded-xl shadow-editorial space-y-2">
               <span className="text-[10px] font-mono uppercase tracking-widest text-charcoal-500 font-bold block">
-                Assigned Desk Station
+                Active Workstation Allocation
               </span>
               <div className="font-serif text-2xl text-charcoal-900 font-bold">
-                Desk #04 (North Pier)
+                {approvedReservation ? approvedReservation.seatLabel : "No Active Workstation Yet"}
               </div>
               <p className="text-xs text-charcoal-600 font-sans">
-                Equipped with dedicated power outlet, brass reading lamp, ergonomic mesh chair, and Wi-Fi 6.
+                {approvedReservation
+                  ? `${approvedReservation.tierName} • ${activeWindowStatus?.windowLabel || approvedReservation.startDate} IST`
+                  : "Complete a booking and payment verification to receive your unique Door QR code."}
               </p>
-              <div className="text-[11px] font-mono text-emerald-700 font-semibold pt-1">
-                Locker #14 Included (2nd Floor West)
+              {approvedReservation && (
+                <div className="text-[11px] font-mono text-emerald-700 font-semibold pt-1">
+                  Ref: {approvedReservation.bookingRef} • QR Door Scanner Enabled
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Dedicated Profile Personal Door QR Section (Every Paid Booking's Unique QR) */}
+          <div className="p-6 bg-white border-2 border-emerald-500/40 rounded-xl shadow-editorial space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-ivory-200">
+              <div>
+                <h3 className="font-serif text-xl text-charcoal-900 font-bold flex items-center gap-2">
+                  <QrCode className="w-5 h-5 text-emerald-700" />
+                  <span>My Unique Personal Door Access QR Code(s)</span>
+                </h3>
+                <p className="text-xs text-charcoal-600 font-sans mt-0.5">
+                  Unique QR generated per confirmed booking for <strong>{profileName}</strong> ({profileEmail || "Scholar"}). Show at the door scanner during your booked slot.
+                </p>
               </div>
             </div>
 
-            <div className="p-6 bg-white border border-ivory-300 rounded-xl shadow-editorial space-y-2">
-              <QrDoorScanner
-                hasPendingReservation={hasPendingReservation}
-                approvedReservation={approvedReservation}
-                windowStatus={activeWindowStatus}
-                customerName={profileName}
-                onScanSuccess={() => refreshMemberData(profileEmail)}
-              />
-            </div>
+            <QrDoorScanner
+              hasPendingReservation={hasPendingReservation}
+              approvedReservation={approvedReservation}
+              windowStatus={activeWindowStatus}
+              customerName={profileName}
+              onScanSuccess={() => refreshMemberData(profileEmail)}
+            />
+
+            {reservations.filter((r) => r.paymentStatus === "paid" && r.qrPassToken).length > 1 && (
+              <div className="pt-4 border-t border-ivory-200 space-y-3">
+                <div className="text-xs font-mono uppercase font-bold text-charcoal-700">
+                  All Confirmed Booking QR Passes
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {reservations
+                    .filter((r) => r.paymentStatus === "paid" && r.qrPassToken)
+                    .map((resItem) => {
+                      const v = describeQrPassValidity({
+                        startDate: resItem.startDate,
+                        endDate: resItem.endDate,
+                        hours: resItem.hours,
+                        startHour: resItem.startHour,
+                        dailySlot: resItem.dailySlot,
+                        generatedAt: resItem.updatedAt || resItem.createdAt,
+                      });
+                      const qrImgUrl = `/api/door/qr-image?token=${encodeURIComponent(resItem.qrPassToken || "")}`;
+                      return (
+                        <div
+                          key={resItem.id}
+                          className="p-4 border border-emerald-200 bg-emerald-50/40 rounded-xl flex items-start gap-4"
+                        >
+                          <div className="shrink-0 p-1.5 bg-white border border-emerald-300 rounded-lg">
+                            <QrCodeSvg value={resItem.qrPassToken || ""} size={104} />
+                          </div>
+                          <div className="text-xs font-sans space-y-1 min-w-0">
+                            <div className="font-mono font-bold text-forest-900">{resItem.bookingRef}</div>
+                            <div className="font-bold text-charcoal-900">{resItem.seatLabel}</div>
+                            <div className="text-[11px] text-charcoal-700">
+                              <strong>QR Generated:</strong> {v.generatedAtLabel}
+                            </div>
+                            <div className="text-[11px] text-charcoal-700">
+                              <strong>Available:</strong> {v.validFromLabel}
+                            </div>
+                            <div className="text-[11px] text-charcoal-700">
+                              <strong>Expires:</strong> {v.validUntilLabel}
+                            </div>
+                            <a
+                              href={qrImgUrl}
+                              download={`${resItem.bookingRef}-door-qr.png`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-block mt-1 text-[11px] font-bold text-emerald-800 underline"
+                            >
+                              Download QR PNG &rarr;
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Profile Form */}

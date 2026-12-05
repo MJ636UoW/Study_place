@@ -3,10 +3,12 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Printer, Receipt, CreditCard, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Printer, Receipt, CreditCard, CheckCircle2, QrCode, Clock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { RazorpayCheckoutModal } from "@/components/payments/RazorpayCheckoutModal";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
+import { describeQrPassValidity } from "@/lib/dateUtils";
 
 export default function BookingDetailPage() {
   const params = useParams();
@@ -21,9 +23,15 @@ export default function BookingDetailPage() {
     tierName: string;
     startDate: string;
     endDate: string;
+    hours?: number;
+    startHour?: number | null;
+    dailySlot?: string;
     totalPriceRupees: string;
     passCode: string;
+    qrPassToken?: string;
     paymentStatus?: string;
+    createdAt?: string;
+    updatedAt?: string;
   } | null>(null);
 
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
@@ -31,6 +39,7 @@ export default function BookingDetailPage() {
   const [cancelStatus, setCancelStatus] = useState<string | null>(null);
 
   useEffect(() => {
+    let loadedLocal = false;
     try {
       const stored = localStorage.getItem("esz_student_bookings");
       if (stored) {
@@ -39,29 +48,70 @@ export default function BookingDetailPage() {
           const match = list.find((b: any) => b.id === bookingId || b.bookingRef === bookingId);
           if (match) {
             setBooking(match);
-            return;
+            loadedLocal = true;
           } else if (list[0]) {
             setBooking(list[0]);
-            return;
+            loadedLocal = true;
           }
         }
       }
     } catch (_) {}
 
-    // Fallback active booking
-    setBooking({
-      id: bookingId,
-      bookingRef: `ESZ-${bookingId.substring(0, 8).toUpperCase()}`,
-      seatId: "desk-04",
-      seatLabel: "Workstation Desk 04",
-      roomName: "Main Study Sanctuary",
-      tierName: "Monthly Resident Pass",
-      startDate: new Date().toISOString().split("T")[0],
-      endDate: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
-      totalPriceRupees: "2,299.00",
-      passCode: "849201",
-      paymentStatus: "paid",
-    });
+    // Always hydrate live MongoDB booking details (including qrPassToken & slot hours) when logged in
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((authData) => {
+        const email = authData?.user?.email;
+        if (!email) return null;
+        return fetch(`/api/member/bookings?userId=${encodeURIComponent(email)}`).then((r) =>
+          r.ok ? r.json() : null
+        );
+      })
+      .then((memberData) => {
+        if (memberData?.success && Array.isArray(memberData.bookings) && memberData.bookings.length > 0) {
+          const found =
+            memberData.bookings.find((b: any) => b.bookingRef === bookingId || String(b._id) === bookingId) ||
+            memberData.bookings[0];
+          if (found) {
+            setBooking({
+              id: found.bookingRef || String(found._id),
+              bookingRef: found.bookingRef || String(found._id),
+              seatId: found.seatId || "seat-04",
+              seatLabel: found.seatLabel || found.seatId || "Workstation Desk",
+              roomName: "Main Study Sanctuary",
+              tierName: found.tierName || "Workstation Session",
+              startDate: found.startDate ? new Date(found.startDate).toISOString().split("T")[0] : "",
+              endDate: found.endDate ? new Date(found.endDate).toISOString().split("T")[0] : "",
+              hours: found.hours,
+              startHour: found.startHour ?? null,
+              dailySlot: found.dailySlot || "",
+              totalPriceRupees: ((found.amountPaise || 9900) / 100).toFixed(2),
+              passCode: found.status === "confirmed" ? (found.doorPin || found.bookingRef) : "Pending Admin Approval",
+              qrPassToken: found.status === "confirmed" ? (found.qrPassToken || "") : "",
+              paymentStatus: found.status === "confirmed" ? "paid" : "payment_hold",
+              createdAt: found.createdAt,
+              updatedAt: found.updatedAt,
+            });
+            return;
+          }
+        }
+        if (!loadedLocal) {
+          setBooking({
+            id: bookingId,
+            bookingRef: `ESZ-${bookingId.substring(0, 8).toUpperCase()}`,
+            seatId: "desk-04",
+            seatLabel: "Workstation Desk 04",
+            roomName: "Main Study Sanctuary",
+            tierName: "One Visit Plan",
+            startDate: new Date().toISOString().split("T")[0],
+            endDate: new Date().toISOString().split("T")[0],
+            totalPriceRupees: "99.00",
+            passCode: "Pending Admin Approval",
+            paymentStatus: "payment_hold",
+          });
+        }
+      })
+      .catch(() => {});
   }, [bookingId]);
 
   const activeBooking = booking || {
@@ -158,7 +208,7 @@ export default function BookingDetailPage() {
             <div className="font-mono text-sm text-charcoal-900 font-bold">
               {activeBooking.startDate} → {activeBooking.endDate}
             </div>
-            <p className="text-charcoal-600 text-[11px]">24/7 Digital Touch Keypad Entry</p>
+            <p className="text-charcoal-600 text-[11px]">Time-Slot QR Door Scanner Access</p>
           </div>
 
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
@@ -170,21 +220,72 @@ export default function BookingDetailPage() {
           </div>
         </div>
 
-        {/* Keypad & Access Instructions */}
-        <div className="p-6 border border-emerald-300 bg-emerald-50 rounded-xl space-y-3 text-xs font-sans">
-          <div className="text-[10px] uppercase font-mono text-emerald-900 font-bold tracking-wider flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <span>Door Access Keypad Credentials</span>
+        {/* Personal Door QR Access Section (Only after Payment Confirmed) */}
+        {activeBooking.paymentStatus === "paid" ? (
+          (() => {
+            const qrPayload =
+              (activeBooking as any).qrPassToken ||
+              `ESZQR-${activeBooking.bookingRef}-${activeBooking.seatId}`;
+            const validity = describeQrPassValidity({
+              startDate: activeBooking.startDate,
+              endDate: activeBooking.endDate,
+              hours: (activeBooking as any).hours,
+              startHour: (activeBooking as any).startHour,
+              dailySlot: (activeBooking as any).dailySlot,
+              generatedAt: (activeBooking as any).updatedAt || (activeBooking as any).createdAt,
+            });
+            return (
+              <div className="p-6 border border-emerald-300 bg-emerald-50 rounded-xl space-y-4 text-xs font-sans">
+                <div className="text-[10px] uppercase font-mono text-emerald-900 font-bold tracking-wider flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4 text-emerald-700" />
+                  <span>Unique Personal Door Access QR Pass</span>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                  <div className="p-3 bg-white border-2 border-emerald-400 rounded-xl shadow-sm shrink-0">
+                    <QrCodeSvg value={qrPayload} size={156} />
+                  </div>
+                  <div className="space-y-2 text-emerald-950">
+                    <p className="leading-relaxed">
+                      Show this personal QR code to the entrance door machine scanner to unlock entry during your booked slot. Press the green push-to-exit button inside to leave.
+                    </p>
+                    <div className="p-3 bg-white border border-emerald-200 rounded-lg space-y-1 text-[11px]">
+                      <div><strong>QR Generated Time:</strong> {validity.generatedAtLabel}</div>
+                      <div><strong>Slot Timing:</strong> {validity.slotHoursLabel}</div>
+                      <div><strong>Available From:</strong> {validity.validFromLabel}</div>
+                      <div><strong>Valid Until (Expires):</strong> {validity.validUntilLabel}</div>
+                      <div><strong>Usable Duration:</strong> {validity.durationLabel}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-3 pt-1">
+                      <Link
+                        href="/dashboard?tab=profile"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white font-bold rounded-lg hover:bg-emerald-600"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>Open in My Profile</span>
+                      </Link>
+                      <a
+                        href={`/api/door/qr-image?token=${encodeURIComponent(qrPayload)}`}
+                        download={`${activeBooking.bookingRef}-door-qr.png`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-400 text-emerald-900 font-bold rounded-lg hover:bg-emerald-100"
+                      >
+                        Download QR PNG
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+          <div className="p-5 border border-amber-300 bg-amber-50 rounded-xl flex items-center gap-3 text-xs text-amber-950 font-sans">
+            <Clock className="w-5 h-5 text-amber-700 shrink-0" />
+            <span>
+              Your personal Door Access QR code will unlock here and in <strong>My Profile</strong> once payment is verified.
+            </span>
           </div>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <p className="text-emerald-900 leading-relaxed text-xs">
-              Punch your unique 6-digit PIN on the entrance door touch keypad to unlock. To leave the facility, press the stainless steel push-to-exit button next to the door.
-            </p>
-            <div className="px-4 py-2 bg-white border border-emerald-400 font-mono font-black text-emerald-950 text-lg rounded-lg shadow-sm">
-              #{activeBooking.passCode}
-            </div>
-          </div>
-        </div>
+        )}
 
         {/* Location & Access Directions */}
         <div className="p-5 border border-charcoal-200 bg-slate-50 rounded-xl space-y-1.5 text-xs font-sans">
