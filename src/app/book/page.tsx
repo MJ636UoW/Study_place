@@ -1418,15 +1418,25 @@ function BookContent() {
               lockerLabel: withLocker ? selectedLocker.label : "None",
             };
 
-            const existing = JSON.parse(localStorage.getItem("esz_student_bookings") || "[]");
-            const updated = [newBooking, ...existing];
-            localStorage.setItem("esz_student_bookings", JSON.stringify(updated));
-
-            await fetch("/api/member/bookings", {
+            const saveRes = await fetch("/api/member/bookings", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(newBooking),
-            }).catch(() => {});
+            }).catch(() => null);
+
+            if (saveRes && saveRes.status === 409) {
+              const conflictData = await saveRes.json().catch(() => ({}));
+              setError(
+                conflictData.message ||
+                  "This workstation was just booked by another scholar for the same time slot. Please pick another open desk."
+              );
+              setSelectedSeat(null);
+              return;
+            }
+
+            const existing = JSON.parse(localStorage.getItem("esz_student_bookings") || "[]");
+            const updated = [newBooking, ...existing];
+            localStorage.setItem("esz_student_bookings", JSON.stringify(updated));
           } catch (e) {
             console.error("Failed to save booking:", e);
           }

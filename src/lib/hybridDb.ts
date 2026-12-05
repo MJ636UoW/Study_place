@@ -45,21 +45,23 @@ const MONGO_CHECK_INTERVAL = 30000; // 30s cache
 
 export async function isMongoAvailable(): Promise<boolean> {
   const now = Date.now();
-  if (now - lastMongoCheck < MONGO_CHECK_INTERVAL) {
-    return lastMongoStatus;
+  if (lastMongoStatus && now - lastMongoCheck < MONGO_CHECK_INTERVAL) {
+    return true;
   }
-  lastMongoCheck = now;
 
   try {
     const mongoose = await Promise.race([
       connectToDatabase(),
       new Promise<null>((_, reject) =>
-        setTimeout(() => reject(new Error("Mongo connection timeout")), 2500)
+        setTimeout(() => reject(new Error("Mongo connection timeout")), 5000)
       ),
     ]);
     lastMongoStatus = !!mongoose;
+    if (lastMongoStatus) {
+      lastMongoCheck = now;
+    }
     return lastMongoStatus;
-  } catch (err) {
+  } catch {
     lastMongoStatus = false;
     return false;
   }
