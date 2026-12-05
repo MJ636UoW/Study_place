@@ -225,11 +225,11 @@ export default function AdminPage() {
   const [currentPasswordInput, setCurrentPasswordInput] = useState("");
   const [newPasswordInput, setNewPasswordInput] = useState("");
   const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
-  const [upiIdInput, setUpiIdInput] = useState("elitestudyzone@okhdfcbank");
-  const [accountHolderInput, setAccountHolderInput] = useState("Elite Study Zone");
+  const [upiIdInput, setUpiIdInput] = useState("BHARATPE2E0Z0S9E5R09638@unitype");
+  const [accountHolderInput, setAccountHolderInput] = useState("Varunkumar Ravindra Shetty");
   const [accountNumberInput, setAccountNumberInput] = useState("50200084920192");
   const [ifscCodeInput, setIfscCodeInput] = useState("HDFC0000123");
-  const [qrCodeUrlInput, setQrCodeUrlInput] = useState("");
+  const [qrCodeUrlInput, setQrCodeUrlInput] = useState("/upi-qr.jpg");
   const [centerPhoneInput, setCenterPhoneInput] = useState("+91 98753 59327");
   const [razorpayKeyIdInput, setRazorpayKeyIdInput] = useState("");
   const [razorpayKeySecretInput, setRazorpayKeySecretInput] = useState("");

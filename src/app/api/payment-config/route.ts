@@ -17,11 +17,18 @@ export async function GET() {
     if (mongoOk) {
       const settings = await AdminSettings.findOne();
       if (settings) {
+        const upiVal =
+          settings.upiId && settings.upiId !== "elitestudyzone@okhdfcbank"
+            ? settings.upiId
+            : "BHARATPE2E0Z0S9E5R09638@unitype";
         return NextResponse.json({
           success: true,
-          upiId: settings.upiId || "shettyvarun001@okhdfcbank",
-          upiIdAlias: "shettyvarun001@okicici",
-          accountHolder: settings.accountHolder || "Varun Shetty",
+          upiId: upiVal,
+          upiIdAlias: "shettyvarun001@okhdfcbank",
+          accountHolder:
+            settings.accountHolder && settings.accountHolder !== "Elite Study Zone"
+              ? settings.accountHolder
+              : "Varunkumar Ravindra Shetty",
           accountNumber: settings.accountNumber || "50200084920192",
           ifscCode: settings.ifscCode || "HDFC0000123",
           qrCodeUrl: settings.qrCodeUrl || "/upi-qr.jpg",
@@ -37,9 +44,9 @@ export async function GET() {
 
   return NextResponse.json({
     success: true,
-    upiId: "shettyvarun001@okhdfcbank",
-    upiIdAlias: "shettyvarun001@okicici",
-    accountHolder: "Varun Shetty",
+    upiId: "BHARATPE2E0Z0S9E5R09638@unitype",
+    upiIdAlias: "shettyvarun001@okhdfcbank",
+    accountHolder: "Varunkumar Ravindra Shetty",
     accountNumber: "50200084920192",
     ifscCode: "HDFC0000123",
     qrCodeUrl: "/upi-qr.jpg",

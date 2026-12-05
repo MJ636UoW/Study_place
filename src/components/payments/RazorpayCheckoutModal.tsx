@@ -55,9 +55,9 @@ export function RazorpayCheckoutModal({
   const [selectedMethod, setSelectedMethod] = useState<"phonepe" | "razorpay" | "qr">("qr");
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [phonepeEnabled, setPhonepeEnabled] = useState(false);
-  const [merchantUpiId, setMerchantUpiId] = useState("shettyvarun001@okhdfcbank");
-  const [merchantUpiAlias, setMerchantUpiAlias] = useState("shettyvarun001@okicici");
-  const [merchantName, setMerchantName] = useState("Varun Shetty");
+  const [merchantUpiId, setMerchantUpiId] = useState("BHARATPE2E0Z0S9E5R09638@unitype");
+  const [merchantUpiAlias, setMerchantUpiAlias] = useState("shettyvarun001@okhdfcbank");
+  const [merchantName, setMerchantName] = useState("Varunkumar Ravindra Shetty");
   const [merchantQrUrl, setMerchantQrUrl] = useState("/upi-qr.jpg");
   
   // Payment Flow Steps: 'select' -> 'awaiting_payment' -> 'verifying' -> 'success'
@@ -106,10 +106,11 @@ export function RazorpayCheckoutModal({
     minimumFractionDigits: 2,
   });
   const amountRupeesClean = amountRupeesNumber.toFixed(2);
-  const liveUpiQrPayload = `upi://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${encodeURIComponent((merchantName || "Elite Study Zone").trim())}&am=${amountRupeesClean}&cu=INR&tn=${encodeURIComponent(`Booking ${bookingRequestId}`.slice(0, 28))}`;
+  const liveUpiQrPayload = `upi://pay?pa=${encodeURIComponent(merchantUpiId.trim())}&pn=${encodeURIComponent((merchantName || "Varunkumar Ravindra Shetty").trim())}&am=${amountRupeesClean}&cu=INR&tn=${encodeURIComponent(`Booking ${bookingRequestId}`.slice(0, 28))}`;
   const useUploadedQrImage = Boolean(
     merchantQrUrl &&
-      (merchantQrUrl !== "/upi-qr.jpg" || merchantUpiId.trim().toLowerCase() === "shettyvarun001@okhdfcbank")
+      (merchantQrUrl !== "/upi-qr.jpg" ||
+        merchantUpiId.trim().toUpperCase().startsWith("BHARATPE"))
   );
 
   // Launch Official PhonePe Business Payment Gateway API
@@ -568,22 +569,29 @@ export function RazorpayCheckoutModal({
                   )}
                 </div>
 
-                {useUploadedQrImage && (
-                  <div className="flex justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-2">
+                  <a
+                    href={liveUpiQrPayload}
+                    className="px-3.5 py-1.5 bg-[#5f259f] hover:bg-purple-800 text-white rounded-lg text-[11px] font-bold shadow-sm inline-flex items-center gap-1"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Open PhonePe / GPay / UPI App (₹{amountRupeesClean})</span>
+                  </a>
+                  {useUploadedQrImage && (
                     <a
                       href={merchantQrUrl}
-                      download="elite-study-zone-upi-qr.jpg"
+                      download="elite-study-zone-bharatpe-qr.jpg"
                       target="_blank"
                       rel="noreferrer"
                       className="px-3 py-1.5 bg-white border border-charcoal-300 rounded-lg text-[11px] font-bold text-charcoal-800 hover:bg-slate-100"
                     >
-                      Save QR for GPay/PhonePe Gallery
+                      Save BharatPe QR Image
                     </a>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-950 font-sans text-left">
-                  <strong>Paying on the same phone?</strong> Save the QR above and use <em>Scan from Gallery</em> inside GPay/PhonePe, or copy the UPI ID below into <em>Pay UPI ID</em> (browsers block direct app-launch links for personal UPI accounts).
+                  <strong>Paying via BharatPe Merchant:</strong> Tap <em>Open PhonePe / GPay / UPI App</em> above, or scan the BharatPe QR / copy <strong>{merchantUpiId}</strong> below, then enter your 12-digit UTR to receive your Door QR.
                 </div>
 
                 {/* Payee & UPI ID Details Bar */}
