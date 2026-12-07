@@ -3,13 +3,15 @@ import { isMongoAvailable } from "@/lib/hybridDb";
 import { AdminSettings } from "@/models/AdminSettings";
 import { RazorpayClient } from "@/lib/payments/razorpay";
 import { getActivePhonePeCredentials } from "@/lib/payments/phonepe";
+import { getActiveStripeCredentials } from "@/lib/payments/stripe";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [creds, phonepeCreds] = await Promise.all([
+  const [creds, phonepeCreds, stripeCreds] = await Promise.all([
     RazorpayClient.getActiveCredentials(),
     getActivePhonePeCredentials(),
+    getActiveStripeCredentials(),
   ]);
 
   try {
@@ -35,6 +37,8 @@ export async function GET() {
           razorpayKeyId: creds.isConfigured ? creds.keyId : "",
           razorpayEnabled: creds.isConfigured,
           phonepeEnabled: phonepeCreds.isConfigured,
+          stripePublishableKey: stripeCreds.isConfigured ? stripeCreds.publishableKey : "",
+          stripeEnabled: stripeCreds.isConfigured,
         });
       }
     }
@@ -53,5 +57,7 @@ export async function GET() {
     razorpayKeyId: creds.isConfigured ? creds.keyId : "",
     razorpayEnabled: creds.isConfigured,
     phonepeEnabled: phonepeCreds.isConfigured,
+    stripePublishableKey: stripeCreds.isConfigured ? stripeCreds.publishableKey : "",
+    stripeEnabled: stripeCreds.isConfigured,
   });
 }

@@ -233,6 +233,8 @@ export default function AdminPage() {
   const [centerPhoneInput, setCenterPhoneInput] = useState("+91 98753 59327");
   const [razorpayKeyIdInput, setRazorpayKeyIdInput] = useState("");
   const [razorpayKeySecretInput, setRazorpayKeySecretInput] = useState("");
+  const [stripePublishableKeyInput, setStripePublishableKeyInput] = useState("");
+  const [stripeSecretKeyInput, setStripeSecretKeyInput] = useState("");
   const [phonepeMerchantIdInput, setPhonepeMerchantIdInput] = useState("");
   const [phonepeSaltKeyInput, setPhonepeSaltKeyInput] = useState("");
   const [phonepeSaltIndexInput, setPhonepeSaltIndexInput] = useState("1");
@@ -337,6 +339,8 @@ export default function AdminPage() {
           if (s.centerPhone) setCenterPhoneInput(s.centerPhone);
           if (s.razorpayKeyId) setRazorpayKeyIdInput(s.razorpayKeyId);
           if (s.razorpayKeySecret) setRazorpayKeySecretInput(s.razorpayKeySecret);
+          if (s.stripePublishableKey) setStripePublishableKeyInput(s.stripePublishableKey);
+          if (s.stripeSecretKey) setStripeSecretKeyInput(s.stripeSecretKey);
           if (s.phonepeMerchantId) setPhonepeMerchantIdInput(s.phonepeMerchantId);
           if (s.phonepeSaltKey) setPhonepeSaltKeyInput(s.phonepeSaltKey);
           if (s.phonepeSaltIndex) setPhonepeSaltIndexInput(s.phonepeSaltIndex);
@@ -407,6 +411,8 @@ export default function AdminPage() {
           centerPhone: centerPhoneInput,
           razorpayKeyId: razorpayKeyIdInput,
           razorpayKeySecret: razorpayKeySecretInput,
+          stripePublishableKey: stripePublishableKeyInput,
+          stripeSecretKey: stripeSecretKeyInput,
           phonepeMerchantId: phonepeMerchantIdInput,
           phonepeSaltKey: phonepeSaltKeyInput,
           phonepeSaltIndex: phonepeSaltIndexInput,
@@ -2353,6 +2359,43 @@ export default function AdminPage() {
                     </div>
                     <p className="text-[10px] text-charcoal-500">
                       Save your PhonePe Business credentials (v2 Client ID/Secret or v1 Merchant ID/Salt Key) to enable Zomato-style 1-click Pay by PhonePe + automatic QR issuance after payment.
+                    </p>
+                  </div>
+
+                  {/* Stripe Checkout Gateway API Keys */}
+                  <div className="pt-3 border-t border-charcoal-200/80 space-y-2">
+                    <div className="font-bold text-xs text-indigo-950 flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Stripe Checkout API Keys (Cards / International / Stripe India)</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
+                          Stripe Publishable Key
+                        </label>
+                        <input
+                          type="text"
+                          value={stripePublishableKeyInput}
+                          onChange={(e) => setStripePublishableKeyInput(e.target.value)}
+                          placeholder="pk_live_... or pk_test_..."
+                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-charcoal-700 mb-1">
+                          Stripe Secret Key
+                        </label>
+                        <input
+                          type="password"
+                          value={stripeSecretKeyInput}
+                          onChange={(e) => setStripeSecretKeyInput(e.target.value)}
+                          placeholder="sk_live_... or sk_test_..."
+                          className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-charcoal-500">
+                      Obtain your keys from dashboard.stripe.com → Developers → API keys. Customers pay via Stripe Checkout and automatically return to My Profile with their Door QR unlocked.
                     </p>
                   </div>
 

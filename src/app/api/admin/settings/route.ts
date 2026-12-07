@@ -15,6 +15,8 @@ let cachedSettings = {
   centerPhone: "+91 98753 59327",
   razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || "",
+  stripePublishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "",
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
   phonepeMerchantId: process.env.PHONEPE_MERCHANT_ID || "",
   phonepeSaltKey: process.env.PHONEPE_SALT_KEY || "",
   phonepeSaltIndex: process.env.PHONEPE_SALT_INDEX || "1",
@@ -70,6 +72,8 @@ export async function GET() {
           centerPhone: settings.centerPhone,
           razorpayKeyId: settings.razorpayKeyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "",
           razorpayKeySecret: settings.razorpayKeySecret ? "••••••••" : "",
+          stripePublishableKey: settings.stripePublishableKey || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "",
+          stripeSecretKey: settings.stripeSecretKey ? "••••••••" : "",
           phonepeMerchantId: settings.phonepeMerchantId || process.env.PHONEPE_MERCHANT_ID || "",
           phonepeSaltKey: settings.phonepeSaltKey ? "••••••••" : "",
           phonepeSaltIndex: settings.phonepeSaltIndex || process.env.PHONEPE_SALT_INDEX || "1",
@@ -115,6 +119,7 @@ export async function GET() {
     settings: {
       ...cachedSettings,
       razorpayKeySecret: cachedSettings.razorpayKeySecret ? "••••••••" : "",
+      stripeSecretKey: cachedSettings.stripeSecretKey ? "••••••••" : "",
       gmailAppPass: cachedSettings.gmailAppPass ? "••••••••" : "",
     },
   });
@@ -135,6 +140,8 @@ export async function POST(req: NextRequest) {
       centerPhone,
       razorpayKeyId,
       razorpayKeySecret,
+      stripePublishableKey,
+      stripeSecretKey,
       phonepeMerchantId,
       phonepeSaltKey,
       phonepeSaltIndex,
@@ -239,6 +246,16 @@ export async function POST(req: NextRequest) {
     if (razorpayKeySecret !== undefined && razorpayKeySecret && !razorpayKeySecret.includes("••")) {
       if (settingsDoc) settingsDoc.razorpayKeySecret = razorpayKeySecret.trim();
       cachedSettings.razorpayKeySecret = razorpayKeySecret.trim();
+    }
+
+    if (stripePublishableKey !== undefined) {
+      if (settingsDoc) settingsDoc.stripePublishableKey = stripePublishableKey.trim();
+      cachedSettings.stripePublishableKey = stripePublishableKey.trim();
+    }
+
+    if (stripeSecretKey !== undefined && stripeSecretKey && !stripeSecretKey.includes("••")) {
+      if (settingsDoc) settingsDoc.stripeSecretKey = stripeSecretKey.trim();
+      cachedSettings.stripeSecretKey = stripeSecretKey.trim();
     }
 
     if (phonepeMerchantId !== undefined) {

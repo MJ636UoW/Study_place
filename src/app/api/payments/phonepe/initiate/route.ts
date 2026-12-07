@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { initiatePhonePePayPage } from "@/lib/payments/phonepe";
-import { isMongoAvailable, findUserByEmail } from "@/lib/hybridDb";
-import { Booking } from "@/models/Booking";
-import { getIstDateAndHour } from "@/lib/dateUtils";
+import { upsertPendingGatewayBooking } from "@/lib/booking/pendingGatewayBooking";
 
 export const dynamic = "force-dynamic";
 
@@ -33,38 +31,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cookieEmail = req.cookies.get("esz_student_email")?.value;
-    const resolvedEmail = (email || (cookieEmail ? decodeURIComponent(cookieEmail) : "")).trim().toLowerCase();
-    const resolvedName = (name || "Scholar").trim();
-    const { todayStr } = getIstDateAndHour();
-    const cleanRef = String(bookingRef).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 34);
-
-    if (await isMongoAvailable()) {
-      const dbUser: any = resolvedEmail ? await findUserByEmail(resolvedEmail) : null;
-      await Booking.findOneAndUpdate(
-        { bookingRef: cleanRef },
-        {
-          bookingRef: cleanRef,
-          userId: dbUser?._id || resolvedEmail || "student",
-          userName: resolvedName,
-          userEmail: resolvedEmail || "student@elitestudyzone.in",
-          userPhone: phone || "",
-          seatId: seatId || "desk-04",
-          seatLabel: seatLabel || "Dedicated Workstation",
-          lockerLabel: lockerLabel || "None",
-          tierName: tierName || "Workstation Session",
-          hours: Number(hours || 2),
-          startHour: startHour !== undefined && startHour !== null ? Number(startHour) : null,
-          dailySlot: dailySlot || "",
-          startDate: new Date(startDate || todayStr),
-          endDate: new Date(endDate || startDate || todayStr),
-          status: "pending",
-          amountPaise: Math.round(Number(amountPaise)),
-          fitfaatSyncStatus: "pending",
-        },
-        { upsert: true, new: true }
-      );
-    }
+    const { cleanRef, resolvedEmail } = await upsertPendingGatewayBooking({
+      bookingRef,
+      amountPaise,
+      seatId,
+      seatLabel,
+      lockerLabel,
+      tierName,
+      hours,
+      startHour,
+      dailySlot,
+      startDate,
+      endDate,
+      name,
+      email,
+      phone,
+      cookieEmail: req.cookies.get("esz_student_email")?.value,
+    });
 
     const origin =
       req.headers.get("origin") ||

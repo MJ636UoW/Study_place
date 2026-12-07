@@ -52,9 +52,10 @@ export function RazorpayCheckoutModal({
   onClose,
   onSuccess,
 }: RazorpayCheckoutProps) {
-  const [selectedMethod, setSelectedMethod] = useState<"phonepe" | "razorpay" | "qr">("qr");
+  const [selectedMethod, setSelectedMethod] = useState<"phonepe" | "stripe" | "razorpay" | "qr">("qr");
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [phonepeEnabled, setPhonepeEnabled] = useState(false);
+  const [stripeEnabled, setStripeEnabled] = useState(false);
   const [merchantUpiId, setMerchantUpiId] = useState("BHARATPE2E0Z0S9E5R09638@unitype");
   const [merchantUpiAlias, setMerchantUpiAlias] = useState("shettyvarun001@okhdfcbank");
   const [merchantName, setMerchantName] = useState("Varunkumar Ravindra Shetty");
@@ -80,9 +81,12 @@ export function RazorpayCheckoutModal({
         if (d?.qrCodeUrl) setMerchantQrUrl(d.qrCodeUrl);
         const rzpOk = Boolean(d?.razorpayEnabled && d?.razorpayKeyId);
         const ppOk = Boolean(d?.phonepeEnabled);
+        const stOk = Boolean(d?.stripeEnabled);
         setRazorpayEnabled(rzpOk);
         setPhonepeEnabled(ppOk);
+        setStripeEnabled(stOk);
         if (ppOk) setSelectedMethod("phonepe");
+        else if (stOk) setSelectedMethod("stripe");
         else if (rzpOk) setSelectedMethod("razorpay");
         else setSelectedMethod("qr");
       })
@@ -96,9 +100,9 @@ export function RazorpayCheckoutModal({
       setErrorMessage(null);
       setSuccessInfo(null);
       setUtrNumber("");
-      setSelectedMethod(phonepeEnabled ? "phonepe" : razorpayEnabled ? "razorpay" : "qr");
+      setSelectedMethod(phonepeEnabled ? "phonepe" : stripeEnabled ? "stripe" : razorpayEnabled ? "razorpay" : "qr");
     }
-  }, [isOpen, razorpayEnabled, phonepeEnabled]);
+  }, [isOpen, razorpayEnabled, phonepeEnabled, stripeEnabled]);
 
   const amountRupeesNumber = amountPaise / 100;
   const amountRupeesFormatted = amountRupeesNumber.toLocaleString("en-IN", {
@@ -112,6 +116,34 @@ export function RazorpayCheckoutModal({
       (merchantQrUrl !== "/upi-qr.jpg" ||
         merchantUpiId.trim().toUpperCase().startsWith("BHARATPE"))
   );
+
+  // Launch Official Stripe Checkout Session
+  const handleOpenStripe = async () => {
+    setFlowStep("verifying");
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch("/api/payments/stripe/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingRef: bookingRequestId,
+          amountPaise,
+          seatLabel,
+          durationLabel,
+          ...bookingMeta,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.redirectUrl) {
+        throw new Error(data.message || "Unable to initiate Stripe Checkout.");
+      }
+      window.location.href = data.redirectUrl;
+    } catch (err: unknown) {
+      setFlowStep("select");
+      setErrorMessage(err instanceof Error ? err.message : "Stripe checkout initialization failed.");
+    }
+  };
 
   // Launch Official PhonePe Business Payment Gateway API
   const handleOpenPhonePe = async () => {
@@ -428,7 +460,7 @@ export function RazorpayCheckoutModal({
             </div>
 
             {/* Tab Navigation */}
-            <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-xl text-[11px] font-semibold text-charcoal-600">
+            <div className="grid grid-cols-2 sm:grid-cols-4 p-1 bg-slate-100 rounded-xl text-[11px] font-semibold text-charcoal-600 gap-1">
               <button
                 type="button"
                 onClick={() => setSelectedMethod("phonepe")}
@@ -439,7 +471,20 @@ export function RazorpayCheckoutModal({
                 }`}
               >
                 <Zap className="w-3.5 h-3.5 text-purple-700" />
-                <span>PhonePe API{phonepeEnabled ? " • Live" : ""}</span>
+                <span>PhonePe{phonepeEnabled ? " • Live" : ""}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedMethod("stripe")}
+                className={`py-2 px-2 rounded-lg transition-all flex items-center justify-center gap-1 ${
+                  selectedMethod === "stripe"
+                    ? "bg-white text-indigo-900 shadow-sm font-bold"
+                    : "hover:text-charcoal-900"
+                }`}
+              >
+                <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Stripe{stripeEnabled ? " • Live" : ""}</span>
               </button>
 
               <button
@@ -451,7 +496,7 @@ export function RazorpayCheckoutModal({
                     : "hover:text-charcoal-900"
                 }`}
               >
-                <CreditCard className="w-3.5 h-3.5 text-forest-700" />
+                <ShieldCheck className="w-3.5 h-3.5 text-forest-700" />
                 <span>Razorpay{razorpayEnabled ? " • Live" : ""}</span>
               </button>
 
@@ -468,6 +513,46 @@ export function RazorpayCheckoutModal({
                 <span>UPI QR / ID</span>
               </button>
             </div>
+
+            {/* METHOD: STRIPE CHECKOUT GATEWAY */}
+            {selectedMethod === "stripe" && (
+              <div className="p-5 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-4 text-center">
+                <div className="w-12 h-12 rounded-full bg-indigo-600 text-white flex items-center justify-center mx-auto shadow">
+                  <CreditCard className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-sans text-base font-extrabold text-charcoal-900">
+                    Stripe Official Checkout
+                  </h3>
+                  <p className="text-xs text-charcoal-600 max-w-sm mx-auto leading-relaxed">
+                    {stripeEnabled
+                      ? "Pay securely by Debit/Credit Card via Stripe. Once completed, you are automatically redirected to My Profile with your Door QR unlocked!"
+                      : "Stripe Secret Key (sk_live_... or sk_test_...) is not saved in Admin Settings yet. Add it in /admin → Settings, or pay via the UPI QR / ID tab now."}
+                  </p>
+                </div>
+
+                {stripeEnabled ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={handleOpenStripe}
+                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    <span>Pay ₹{amountRupeesFormatted} with Stripe →</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => setSelectedMethod("qr")}
+                    className="w-full py-2.5 bg-forest-900 text-white font-bold text-xs rounded-xl"
+                  >
+                    Pay via UPI QR / Copy UPI ID Now →
+                  </Button>
+                )}
+              </div>
+            )}
 
             {/* METHOD 0: PHONEPE BUSINESS PAYMENT GATEWAY API */}
             {selectedMethod === "phonepe" && (
