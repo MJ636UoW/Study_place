@@ -87,11 +87,21 @@ export async function POST(request: NextRequest) {
 
     if (action === "approve") {
       const result = await AdminService.approveRequest(requestId, staffId, holdDurationMinutes || 15);
+      let fitfaatInfo = "";
       if (result.success && result.approvedPayload) {
-        await dispatchApprovalSideEffects(result.approvedPayload);
+        const ff = await dispatchApprovalSideEffects(result.approvedPayload);
+        if (ff.fitfaatSyncMessage) {
+          fitfaatInfo = ` [FitFaat ${ff.fitfaatSyncStatus}: ${ff.fitfaatSyncMessage}]`;
+        }
       }
       const { approvedPayload: _ignored, ...clientSafeResult } = result;
-      return NextResponse.json(clientSafeResult, { status: result.success ? 200 : 400 });
+      return NextResponse.json(
+        {
+          ...clientSafeResult,
+          message: `${clientSafeResult.message}${fitfaatInfo}`,
+        },
+        { status: result.success ? 200 : 400 }
+      );
     } else if (action === "reject") {
       const result = await AdminService.rejectRequest(requestId, staffId, reason || "Curatorial desk decision");
       if (result.success) {

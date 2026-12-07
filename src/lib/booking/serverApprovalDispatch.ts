@@ -12,6 +12,7 @@ import type { ApprovedUtrBookingPayload } from "./bookingEngine";
  */
 export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPayload): Promise<{
   fitfaatSyncStatus: string;
+  fitfaatSyncMessage?: string;
   fitfaatUserId?: string;
 }> {
   const {
@@ -181,6 +182,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
 
   return {
     fitfaatSyncStatus: fitfaatResult?.syncStatus || (userPhone ? "partial" : "pending"),
+    fitfaatSyncMessage: fitfaatResult?.message || "",
     fitfaatUserId: fitfaatResult?.fitfaatUserId || existingFitFaatUserId || undefined,
   };
 }

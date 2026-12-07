@@ -399,17 +399,17 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
     rawTrace.prospect = prospectRes.data;
     fitfaatUserId = fitfaatUserId || extractUserId(prospectRes.data);
 
-    // Fallback check via Check_Add_Get_GymUse_In_Gym if UserId was obtained
-    let gymUserMembershipId = "1";
+    // Check existing FitFaat user/memberships via Check_Add_Get_GymUser_In_Gym (correct endpoint spelling)
+    let gymUserMembershipId = "";
     if (fitfaatUserId) {
-      const checkRes = await fitfaatPost("/Api/Web/Check_Add_Get_GymUse_In_Gym", {
+      const checkRes = await fitfaatPost("/Api/Web/Check_Add_Get_GymUser_In_Gym", {
         MasterId: FITFAAT_CONFIG.masterId,
         UserId: fitfaatUserId,
         IsGetMembershipList: "true",
         IsLoadPTList: "false",
         IsLoadPaymentHistory: "false",
       });
-      rawTrace.checkMembership = checkRes.data;
+      rawTrace.checkMembershipBefore = checkRes.data;
       const list = checkRes.data?.Data?.MembershipList || checkRes.data?.Data?.GymUserMembershipList;
       if (Array.isArray(list) && list.length > 0 && list[0]?.GymUserMembershipId) {
         gymUserMembershipId = String(list[0].GymUserMembershipId);
@@ -442,39 +442,65 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       FromTime: fromTime,
       CouponCode: "",
       TotalAmount: totalAmount,
-      Remark: `Elite Study Zone Web Booking | Seat ${seatId || "Desk"} | PIN #${biometricPin || ""}`,
+      Remark: `Elite Study Zone Web Booking | Seat ${seatId || "Desk"} | QR ${qrPassToken || ""}`,
       IsPaymentFitfaatAccount: "1",
     });
     rawTrace.purchaseSlot = slotRes.data;
 
+    const purchasedMembershipId =
+      slotRes.data?.Data?.GymUserMembershipId ||
+      slotRes.data?.Data?.Id ||
+      "";
+    if (purchasedMembershipId) {
+      gymUserMembershipId = String(purchasedMembershipId);
+    } else if (fitfaatUserId && slotRes.data?.IsSuccess) {
+      // Refresh membership list AFTER slot purchase to obtain the new GymUserMembershipId (for QR_GU<id>)
+      const postCheckRes = await fitfaatPost("/Api/Web/Check_Add_Get_GymUser_In_Gym", {
+        MasterId: FITFAAT_CONFIG.masterId,
+        UserId: fitfaatUserId,
+        IsGetMembershipList: "true",
+        IsLoadPTList: "false",
+        IsLoadPaymentHistory: "false",
+      });
+      rawTrace.checkMembershipAfter = postCheckRes.data;
+      const list = postCheckRes.data?.Data?.MembershipList || postCheckRes.data?.Data?.GymUserMembershipList;
+      if (Array.isArray(list) && list.length > 0 && list[0]?.GymUserMembershipId) {
+        gymUserMembershipId = String(list[0].GymUserMembershipId);
+      }
+    }
+
     // ------------------------------------------------------------------
-    // STEP 3: Sync Student + Unique Time-Slot QR Pass to FitFaat / eSSL Machine
+    // STEP 3: Sync Student + Membership to eSSL Biometric / QR Machine (DeviceNo must be integer index e.g. "1")
     // ------------------------------------------------------------------
+    const fitfaatQrString = gymUserMembershipId ? `QR_GU${gymUserMembershipId}` : (qrPassToken || "");
     const bioRes = await fitfaatPost("/Api/Web/User_Biometric", {
       MasterId: FITFAAT_CONFIG.masterId,
       UserId: fitfaatUserId || cleanMobile,
       UserMobile: cleanMobile,
       Type: "Add",
-      DeviceNo: FITFAAT_CONFIG.deviceId,
-      GymUserMembershipId: gymUserMembershipId,
-      QrCode: qrPassToken || "",
-      CardNo: qrPassToken || "",
+      DeviceNo: "1",
+      GymUserMembershipId: gymUserMembershipId || "1",
+      QrCode: fitfaatQrString,
+      CardNo: fitfaatQrString,
       Pin: biometricPin || "",
       BiometricPin: biometricPin || "",
       Passcode: biometricPin || "",
     });
     rawTrace.biometric = bioRes.data;
 
+    const regOk = Boolean(regRes.data?.IsSuccess);
+    const prospectOk = Boolean(prospectRes.data?.IsSuccess);
     const slotOk = Boolean(slotRes.data?.IsSuccess);
     const bioOk = Boolean(bioRes.data?.IsSuccess);
 
     const statusMessages: string[] = [];
-    if (regRes.data?.Message) statusMessages.push(`Reg: ${regRes.data.Message}`);
-    if (slotRes.data?.Message) statusMessages.push(`Slot: ${slotRes.data.Message}`);
-    if (bioRes.data?.Message) statusMessages.push(`Device: ${bioRes.data.Message}`);
+    if (regRes.data?.Message) statusMessages.push(`Reg(${regOk ? "OK" : "ERR"}): ${regRes.data.Message}`);
+    if (prospectRes.data?.Message) statusMessages.push(`Prospect(${prospectOk ? "OK" : "ERR"}): ${prospectRes.data.Message}`);
+    if (slotRes.data?.Message) statusMessages.push(`Slot(${slotOk ? "OK" : "ERR"}): ${slotRes.data.Message}`);
+    if (bioRes.data?.Message) statusMessages.push(`Device(${bioOk ? "OK" : "ERR"}): ${bioRes.data.Message}`);
 
     const syncStatus: "synced" | "partial" | "failed" =
-      slotOk && bioOk ? "synced" : fitfaatUserId || regRes.ok || bioRes.ok ? "partial" : "failed";
+      slotOk && bioOk ? "synced" : slotOk || regOk || prospectOk ? "partial" : "failed";
 
     return {
       success: syncStatus !== "failed",
@@ -482,7 +508,7 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       message:
         statusMessages.join(" | ") ||
         `Synced student to FitFaat & eSSL machine ${FITFAAT_CONFIG.deviceId}`,
-      fitfaatUserId: fitfaatUserId || cleanMobile,
+      fitfaatUserId: fitfaatUserId || undefined,
       fitfaatMembershipId: resolved.membershipId,
       fitfaatMembershipHoursId: resolved.membershipHoursId,
       fitfaatSeatId: resolved.fitfaatSeatId,
