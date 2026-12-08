@@ -399,6 +399,19 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
     rawTrace.prospect = prospectRes.data;
     fitfaatUserId = fitfaatUserId || extractUserId(prospectRes.data);
 
+    // If User_Registration returned "Email/Mobile Already Taken" without UserId, resolve existing UserId
+    if (!fitfaatUserId) {
+      const lookupRes = await fitfaatPost("/Api/Web/User_Send_OTP_Get_Detail", {
+        MasterId: FITFAAT_CONFIG.masterId,
+        CountryId: "1",
+        Mobile: cleanMobile,
+        ATokenId: "",
+        ITokenId: "",
+      });
+      rawTrace.userLookup = lookupRes.data;
+      fitfaatUserId = extractUserId(lookupRes.data);
+    }
+
     // Check existing FitFaat user/memberships via Check_Add_Get_GymUser_In_Gym (correct endpoint spelling)
     let gymUserMembershipId = "";
     if (fitfaatUserId) {
@@ -443,11 +456,12 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       CouponCode: "",
       TotalAmount: totalAmount,
       Remark: `Elite Study Zone Web Booking | Seat ${seatId || "Desk"} | QR ${qrPassToken || ""}`,
-      IsPaymentFitfaatAccount: "1",
+      IsPaymentFitfaatAccount: "0",
     });
     rawTrace.purchaseSlot = slotRes.data;
 
     const purchasedMembershipId =
+      slotRes.data?.Data?.GymUserLibraryMembershipId ||
       slotRes.data?.Data?.GymUserMembershipId ||
       slotRes.data?.Data?.Id ||
       "";
