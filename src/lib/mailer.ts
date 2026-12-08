@@ -274,6 +274,7 @@ export async function sendBookingConfirmationEmail(params: {
   amountRupees: string;
   doorPin?: string;
   qrPassToken?: string;
+  qrImageUrlOverride?: string;
   siteUrl?: string;
 }) {
   const {
@@ -291,6 +292,7 @@ export async function sendBookingConfirmationEmail(params: {
     qrGeneratedAt,
     amountRupees,
     qrPassToken,
+    qrImageUrlOverride,
     siteUrl = "https://elitestudyzone.in",
   } = params;
 
@@ -303,9 +305,11 @@ export async function sendBookingConfirmationEmail(params: {
     dailySlot,
     generatedAt: qrGeneratedAt,
   });
-  const qrImgSrc = qrPassToken
-    ? `${siteUrl}/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
-    : "";
+  const qrImgSrc = qrImageUrlOverride
+    ? qrImageUrlOverride
+    : qrPassToken
+      ? `${siteUrl}/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
+      : "";
 
   const html = `
     <!DOCTYPE html>

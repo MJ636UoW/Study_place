@@ -10,11 +10,21 @@ import { BookingEngine } from "@/lib/booking/bookingEngine";
 
 export const dynamic = "force-dynamic";
 
+function extractFitFaatCodeEssl(rawQr: string): string | null {
+  const trimmed = (rawQr || "").trim();
+  const urlMatch = trimmed.match(/QR_(GU\d+)/i);
+  if (urlMatch) return urlMatch[1].toUpperCase();
+  const directMatch = trimmed.match(/^(GU\d+)$/i);
+  if (directMatch) return directMatch[1].toUpperCase();
+  return null;
+}
+
 async function verifyCustomerPass(rawQr: string) {
   const qr = (rawQr || "").trim();
   const bookingRef = extractBookingRefFromQr(qr);
+  const fitfaatCode = !bookingRef ? extractFitFaatCodeEssl(qr) : null;
 
-  if (!bookingRef) {
+  if (!bookingRef && !fitfaatCode) {
     return {
       status: 400,
       body: {
@@ -41,11 +51,15 @@ async function verifyCustomerPass(rawQr: string) {
     status: string;
     fitfaatUserId?: string;
   } | null = null;
+  let matchedViaFitFaatCode = false;
 
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
-    const doc = await Booking.findOne({ bookingRef }).lean();
+    const doc = bookingRef
+      ? await Booking.findOne({ bookingRef }).lean()
+      : await Booking.findOne({ fitfaatCodeEssl: fitfaatCode, status: "confirmed" }).sort({ createdAt: -1 }).lean();
     if (doc) {
+      matchedViaFitFaatCode = !bookingRef && Boolean(fitfaatCode);
       matchedBooking = {
         bookingRef: doc.bookingRef,
         userName: doc.userName || "Scholar",
@@ -64,7 +78,7 @@ async function verifyCustomerPass(rawQr: string) {
     }
   }
 
-  if (!matchedBooking) {
+  if (!matchedBooking && bookingRef) {
     const reqMatch = BookingEngine.getAllRequests().find(
       (r) => r.requestNumber === bookingRef || r.id === bookingRef
     ) as any;
@@ -110,13 +124,15 @@ async function verifyCustomerPass(rawQr: string) {
     };
   }
 
-  const sigValid = verifyCustomerQrSignature(qr, {
-    bookingRef: matchedBooking.bookingRef,
-    userEmail: matchedBooking.userEmail,
-    seatId: matchedBooking.seatId,
-    startDate: matchedBooking.startDate,
-    endDate: matchedBooking.endDate,
-  });
+  const sigValid = matchedViaFitFaatCode
+    ? true
+    : verifyCustomerQrSignature(qr, {
+        bookingRef: matchedBooking.bookingRef,
+        userEmail: matchedBooking.userEmail,
+        seatId: matchedBooking.seatId,
+        startDate: matchedBooking.startDate,
+        endDate: matchedBooking.endDate,
+      });
 
   if (!sigValid) {
     return {

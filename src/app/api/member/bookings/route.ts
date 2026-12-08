@@ -231,6 +231,53 @@ export async function POST(req: NextRequest) {
     }
 
     const qrGeneratedAt = new Date();
+    let fitfaatQrUrl = "";
+    let fitfaatCodeEssl = "";
+
+    // Sync with FitFaat first so the official Code_ESSL_QRCodeUrl (eSSL machine QR) is included in Email, WhatsApp & Dashboard
+    if (phone) {
+      try {
+        const fitRes = await syncStudentWithFitFaat({
+          name,
+          mobile: phone,
+          email: email || "",
+          biometricPin: doorPin,
+          qrPassToken,
+          planDuration: booking.tierName,
+          hours: bookingHours,
+          seatId: booking.seatId,
+          lockerId: booking.lockerLabel !== "None" ? booking.lockerLabel : undefined,
+          startDate: bookingStartDate,
+          startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
+          dailySlot: booking.dailySlot || "",
+          amountRupees: booking.totalPriceRupees || "99",
+          existingFitFaatUserId,
+        });
+        fitfaatQrUrl = fitRes.fitfaatQrCodeUrl || "";
+        fitfaatCodeEssl = fitRes.codeEssl || "";
+
+        const { isMongoAvailable } = await import("@/lib/hybridDb");
+        if (await isMongoAvailable()) {
+          const { Booking } = await import("@/models/Booking");
+          await Booking.findOneAndUpdate(
+            { bookingRef },
+            {
+              fitfaatUserId: fitRes.fitfaatUserId || existingFitFaatUserId,
+              fitfaatCodeEssl,
+              fitfaatQrUrl,
+              fitfaatMembershipId: fitRes.fitfaatMembershipId ?? null,
+              fitfaatMembershipHoursId: fitRes.fitfaatMembershipHoursId ?? null,
+              fitfaatSeatId: fitRes.fitfaatSeatId ?? null,
+              fitfaatLockerId: fitRes.fitfaatLockerId ?? null,
+              fitfaatSyncStatus: fitRes.syncStatus,
+              fitfaatSyncMessage: fitRes.message,
+            }
+          );
+        }
+      } catch (e) {
+        console.warn("[FitFaat] Booking sync error:", e);
+      }
+    }
 
     // 3. If pre-approved / instant walk-in: Dispatch immediately
     if (email && email.includes("@")) {
@@ -250,6 +297,7 @@ export async function POST(req: NextRequest) {
         amountRupees: booking.totalPriceRupees || "99.00",
         doorPin,
         qrPassToken,
+        qrImageUrlOverride: fitfaatQrUrl || undefined,
       }).catch((e) => console.warn("[Booking Dispatch] Email dispatch error:", e));
     }
 
@@ -259,6 +307,7 @@ export async function POST(req: NextRequest) {
         name,
         passCode: doorPin,
         qrPassToken,
+        qrImageUrlOverride: fitfaatQrUrl || undefined,
         seatOrPass: booking.seatLabel || "Dedicated Workstation",
         slotOrDates: `${booking.startDate || ""} to ${booking.endDate || ""}`,
         startDate: bookingStartDate,
@@ -269,44 +318,6 @@ export async function POST(req: NextRequest) {
         qrGeneratedAt,
         amountRupees: String(booking.totalPriceRupees || "99.00"),
       }).catch((e) => console.warn("[WhatsApp] Booking pass dispatch error:", e));
-
-      syncStudentWithFitFaat({
-        name,
-        mobile: phone,
-        email: email || "",
-        biometricPin: doorPin,
-        qrPassToken,
-        planDuration: booking.tierName,
-        hours: bookingHours,
-        seatId: booking.seatId,
-        lockerId: booking.lockerLabel !== "None" ? booking.lockerLabel : undefined,
-        startDate: bookingStartDate,
-        startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
-        dailySlot: booking.dailySlot || "",
-        amountRupees: booking.totalPriceRupees || "99",
-        existingFitFaatUserId,
-      })
-        .then(async (fitRes) => {
-          try {
-            const { isMongoAvailable } = await import("@/lib/hybridDb");
-            if (await isMongoAvailable()) {
-              const { Booking } = await import("@/models/Booking");
-              await Booking.findOneAndUpdate(
-                { bookingRef },
-                {
-                  fitfaatUserId: fitRes.fitfaatUserId || existingFitFaatUserId,
-                  fitfaatMembershipId: fitRes.fitfaatMembershipId ?? null,
-                  fitfaatMembershipHoursId: fitRes.fitfaatMembershipHoursId ?? null,
-                  fitfaatSeatId: fitRes.fitfaatSeatId ?? null,
-                  fitfaatLockerId: fitRes.fitfaatLockerId ?? null,
-                  fitfaatSyncStatus: fitRes.syncStatus,
-                  fitfaatSyncMessage: fitRes.message,
-                }
-              );
-            }
-          } catch {}
-        })
-        .catch((e) => console.warn("[FitFaat] Booking sync error:", e));
     }
 
     return NextResponse.json({ success: true, booking });

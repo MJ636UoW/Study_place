@@ -126,6 +126,8 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
           biometricPassCode: doorPin,
           qrPassToken,
           fitfaatUserId: fitfaatResult?.fitfaatUserId || existingFitFaatUserId || "",
+          fitfaatCodeEssl: fitfaatResult?.codeEssl || "",
+          fitfaatQrUrl: fitfaatResult?.fitfaatQrCodeUrl || "",
           fitfaatMembershipId: fitfaatResult?.fitfaatMembershipId ?? null,
           fitfaatMembershipHoursId: fitfaatResult?.fitfaatMembershipHoursId ?? null,
           fitfaatSeatId: fitfaatResult?.fitfaatSeatId ?? null,
@@ -159,6 +161,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       amountRupees,
       doorPin,
       qrPassToken,
+      qrImageUrlOverride: fitfaatResult?.fitfaatQrCodeUrl || undefined,
     }).catch((e) => console.warn("[Admin Approval Email] Error:", e));
   }
 
@@ -168,6 +171,7 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
       name: userName,
       passCode: doorPin,
       qrPassToken,
+      qrImageUrlOverride: fitfaatResult?.fitfaatQrCodeUrl || undefined,
       seatOrPass: seatLabel,
       slotOrDates: `${startDate} to ${endDate}`,
       startDate,

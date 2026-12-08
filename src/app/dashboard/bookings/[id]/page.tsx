@@ -29,6 +29,8 @@ export default function BookingDetailPage() {
     totalPriceRupees: string;
     passCode: string;
     qrPassToken?: string;
+    fitfaatQrUrl?: string;
+    fitfaatCodeEssl?: string;
     paymentStatus?: string;
     createdAt?: string;
     updatedAt?: string;
@@ -88,6 +90,8 @@ export default function BookingDetailPage() {
               totalPriceRupees: ((found.amountPaise || 9900) / 100).toFixed(2),
               passCode: found.status === "confirmed" ? (found.doorPin || found.bookingRef) : "Pending Admin Approval",
               qrPassToken: found.status === "confirmed" ? (found.qrPassToken || "") : "",
+              fitfaatQrUrl: found.status === "confirmed" ? (found.fitfaatQrUrl || "") : "",
+              fitfaatCodeEssl: found.status === "confirmed" ? (found.fitfaatCodeEssl || "") : "",
               paymentStatus: found.status === "confirmed" ? "paid" : "payment_hold",
               createdAt: found.createdAt,
               updatedAt: found.updatedAt,
@@ -226,6 +230,9 @@ export default function BookingDetailPage() {
             const qrPayload =
               (activeBooking as any).qrPassToken ||
               `ESZQR-${activeBooking.bookingRef}-${activeBooking.seatId}`;
+            const fitfaatQrUrl = (activeBooking as any).fitfaatQrUrl || "";
+            const fitfaatCodeEssl = (activeBooking as any).fitfaatCodeEssl || "";
+            const downloadHref = fitfaatQrUrl || `/api/door/qr-image?token=${encodeURIComponent(qrPayload)}`;
             const validity = describeQrPassValidity({
               startDate: activeBooking.startDate,
               endDate: activeBooking.endDate,
@@ -242,13 +249,24 @@ export default function BookingDetailPage() {
                 </div>
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                   <div className="p-3 bg-white border-2 border-emerald-400 rounded-xl shadow-sm shrink-0">
-                    <QrCodeSvg value={qrPayload} size={156} />
+                    {fitfaatQrUrl ? (
+                      <img
+                        src={fitfaatQrUrl}
+                        alt="Official eSSL Door QR"
+                        className="w-[156px] h-[156px] object-contain"
+                      />
+                    ) : (
+                      <QrCodeSvg value={qrPayload} size={156} />
+                    )}
                   </div>
                   <div className="space-y-2 text-emerald-950">
                     <p className="leading-relaxed">
                       Show this personal QR code to the entrance door machine scanner to unlock entry during your booked slot. Press the green push-to-exit button inside to leave.
                     </p>
                     <div className="p-3 bg-white border border-emerald-200 rounded-lg space-y-1 text-[11px]">
+                      {fitfaatCodeEssl && (
+                        <div><strong>FitFaat eSSL Pass ID:</strong> {fitfaatCodeEssl}</div>
+                      )}
                       <div><strong>QR Generated Time:</strong> {validity.generatedAtLabel}</div>
                       <div><strong>Slot Timing:</strong> {validity.slotHoursLabel}</div>
                       <div><strong>Available From:</strong> {validity.validFromLabel}</div>
@@ -264,7 +282,7 @@ export default function BookingDetailPage() {
                         <span>Open in My Profile</span>
                       </Link>
                       <a
-                        href={`/api/door/qr-image?token=${encodeURIComponent(qrPayload)}`}
+                        href={downloadHref}
                         download={`${activeBooking.bookingRef}-door-qr.png`}
                         target="_blank"
                         rel="noreferrer"

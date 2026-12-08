@@ -63,6 +63,8 @@ interface ReservationItem {
   holdExpiresAt?: string | null;
   passCode?: string;
   qrPassToken?: string;
+  fitfaatQrUrl?: string;
+  fitfaatCodeEssl?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -250,6 +252,8 @@ export default function DashboardPage() {
           totalPriceRupees: ((b.amountPaise || 9900) / 100).toFixed(2),
           passCode: b.status === "confirmed" ? (b.doorPin || b.biometricPassCode || b.bookingRef) : "Pending Admin Approval",
           qrPassToken: b.status === "confirmed" ? (b.qrPassToken || "") : "",
+          fitfaatQrUrl: b.status === "confirmed" ? (b.fitfaatQrUrl || "") : "",
+          fitfaatCodeEssl: b.status === "confirmed" ? (b.fitfaatCodeEssl || "") : "",
           createdAt: b.createdAt ? new Date(b.createdAt).toISOString() : undefined,
           updatedAt: b.updatedAt ? new Date(b.updatedAt).toISOString() : undefined,
         }));
@@ -658,7 +662,7 @@ export default function DashboardPage() {
                       </div>
 
                       {/* Personal Unique Door QR for Paid Bookings */}
-                      {item.paymentStatus === "paid" && item.qrPassToken && (() => {
+                      {item.paymentStatus === "paid" && (item.fitfaatQrUrl || item.qrPassToken) && (() => {
                         const v = describeQrPassValidity({
                           startDate: item.startDate,
                           endDate: item.endDate,
@@ -670,7 +674,15 @@ export default function DashboardPage() {
                         return (
                           <div className="p-3 bg-white border border-emerald-300 rounded-lg flex items-center gap-3">
                             <div className="shrink-0 p-1 bg-white border border-ivory-200 rounded">
-                              <QrCodeSvg value={item.qrPassToken} size={76} />
+                              {item.fitfaatQrUrl ? (
+                                <img
+                                  src={item.fitfaatQrUrl}
+                                  alt="Official eSSL Door QR"
+                                  className="w-[76px] h-[76px] object-contain"
+                                />
+                              ) : (
+                                <QrCodeSvg value={item.qrPassToken || ""} size={76} />
+                              )}
                             </div>
                             <div className="text-[11px] font-sans text-charcoal-700 space-y-0.5 min-w-0">
                               <div className="font-mono font-bold text-emerald-800 uppercase text-[10px]">
@@ -1062,14 +1074,14 @@ export default function DashboardPage() {
               onScanSuccess={() => refreshMemberData(profileEmail)}
             />
 
-            {reservations.filter((r) => r.paymentStatus === "paid" && r.qrPassToken).length > 1 && (
+            {reservations.filter((r) => r.paymentStatus === "paid" && (r.fitfaatQrUrl || r.qrPassToken)).length > 1 && (
               <div className="pt-4 border-t border-ivory-200 space-y-3">
                 <div className="text-xs font-mono uppercase font-bold text-charcoal-700">
                   All Confirmed Booking QR Passes
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {reservations
-                    .filter((r) => r.paymentStatus === "paid" && r.qrPassToken)
+                    .filter((r) => r.paymentStatus === "paid" && (r.fitfaatQrUrl || r.qrPassToken))
                     .map((resItem) => {
                       const v = describeQrPassValidity({
                         startDate: resItem.startDate,
@@ -1079,14 +1091,24 @@ export default function DashboardPage() {
                         dailySlot: resItem.dailySlot,
                         generatedAt: resItem.updatedAt || resItem.createdAt,
                       });
-                      const qrImgUrl = `/api/door/qr-image?token=${encodeURIComponent(resItem.qrPassToken || "")}`;
+                      const qrImgUrl =
+                        resItem.fitfaatQrUrl ||
+                        `/api/door/qr-image?token=${encodeURIComponent(resItem.qrPassToken || "")}`;
                       return (
                         <div
                           key={resItem.id}
                           className="p-4 border border-emerald-200 bg-emerald-50/40 rounded-xl flex items-start gap-4"
                         >
                           <div className="shrink-0 p-1.5 bg-white border border-emerald-300 rounded-lg">
-                            <QrCodeSvg value={resItem.qrPassToken || ""} size={104} />
+                            {resItem.fitfaatQrUrl ? (
+                              <img
+                                src={resItem.fitfaatQrUrl}
+                                alt="Official eSSL Door QR"
+                                className="w-[104px] h-[104px] object-contain"
+                              />
+                            ) : (
+                              <QrCodeSvg value={resItem.qrPassToken || ""} size={104} />
+                            )}
                           </div>
                           <div className="text-xs font-sans space-y-1 min-w-0">
                             <div className="font-mono font-bold text-forest-900">{resItem.bookingRef}</div>

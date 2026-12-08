@@ -22,6 +22,8 @@ export interface IBooking extends Document {
   biometricPassCode?: string;
   qrPassToken?: string;
   fitfaatUserId?: string;
+  fitfaatCodeEssl?: string;
+  fitfaatQrUrl?: string;
   fitfaatMembershipId?: number;
   fitfaatMembershipHoursId?: number;
   fitfaatSeatId?: number;
@@ -55,6 +57,8 @@ const BookingSchema: Schema<IBooking> = new Schema(
     biometricPassCode: { type: String, default: "" },
     qrPassToken: { type: String, default: "" },
     fitfaatUserId: { type: String, default: "" },
+    fitfaatCodeEssl: { type: String, default: "" },
+    fitfaatQrUrl: { type: String, default: "" },
     fitfaatMembershipId: { type: Number, default: null },
     fitfaatMembershipHoursId: { type: Number, default: null },
     fitfaatSeatId: { type: Number, default: null },

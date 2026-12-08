@@ -319,6 +319,7 @@ export interface FitFaatSyncResult {
   fitfaatGymUserId?: string;
   codeEssl?: string;
   fitfaatQrCode?: string;
+  fitfaatQrCodeUrl?: string;
   fitfaatMembershipId?: number;
   fitfaatMembershipHoursId?: number;
   fitfaatSeatId?: number;
@@ -327,10 +328,38 @@ export interface FitFaatSyncResult {
 }
 
 /**
- * Full 3-Step FitFaat Partner Backend & eSSL Keypad Sync:
- * 1. Register / locate user in FitFaat (User_Registration + Prospect fallback)
- * 2. Create Library Slot / Membership assignment (User_Purchase_LibrarySlot)
- * 3. Link student + Door PIN to eSSL machine (User_Biometric)
+ * Fetches active Library slot bookings & official FitFaat Door QR URLs (`Code_ESSL_QRCodeUrl`)
+ * via /Api/Web/User_Get_LibrarySlot_List for a FitFaat UserId.
+ */
+export async function getFitFaatLibrarySlotList(fitfaatUserId: string) {
+  return fitfaatPost<{
+    IsSuccess?: boolean;
+    Message?: string;
+    Data?: Array<{
+      GymUserLibraryMembershipId?: number;
+      GymUserId?: number;
+      Code_ESSL?: string;
+      Code_ESSL_QRCodeUrl?: string;
+      GymLibrarySeatId?: number;
+      SeatName?: string;
+      FromDate?: string;
+      ToDate?: string;
+      FromTime?: string;
+      ToTime?: string;
+      IsActive?: boolean;
+      ActiveStatus?: string;
+    }>;
+  }>("/Api/Web/User_Get_LibrarySlot_List", {
+    MasterId: FITFAAT_CONFIG.masterId,
+    UserId: fitfaatUserId,
+  });
+}
+
+/**
+ * Official 3-Step FitFaat Library & eSSL Door QR Sync (Confirmed with FitFaat Dev):
+ * 1. Register / locate user in FitFaat (User_Registration + OTP detail lookup if already taken)
+ * 2. Purchase Library Slot (User_Purchase_LibrarySlot with IsPaymentFitfaatAccount="0") — also syncs eSSL biometric/QR inside FitFaat
+ * 3. Fetch official eSSL Door QR Code URL & Code_ESSL from User_Get_LibrarySlot_List
  */
 export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise<FitFaatSyncResult> {
   const {
@@ -415,29 +444,9 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       fitfaatUserId = extractUserId(lookupRes.data);
     }
 
-    // Check existing FitFaat user/memberships & Code_ESSL (e.g. "GU647677")
-    let gymUserMembershipId = "";
-    let fitfaatGymUserId = "";
-    let codeEssl = "";
-    if (fitfaatUserId) {
-      const checkRes = await fitfaatPost("/Api/Web/Check_Add_Get_GymUser_In_Gym", {
-        MasterId: FITFAAT_CONFIG.masterId,
-        UserId: fitfaatUserId,
-        IsGetMembershipList: "true",
-        IsLoadPTList: "false",
-        IsLoadPaymentHistory: "false",
-      });
-      rawTrace.checkMembershipBefore = checkRes.data;
-      if (checkRes.data?.Data?.GymUserId) fitfaatGymUserId = String(checkRes.data.Data.GymUserId);
-      if (checkRes.data?.Data?.Code_ESSL) codeEssl = String(checkRes.data.Data.Code_ESSL).trim();
-      const list = checkRes.data?.Data?.MembershipList || checkRes.data?.Data?.GymUserMembershipList;
-      if (Array.isArray(list) && list.length > 0 && list[0]?.GymUserMembershipId) {
-        gymUserMembershipId = String(list[0].GymUserMembershipId);
-      }
-    }
-
     // ------------------------------------------------------------------
     // STEP 2: Resolve FitFaat Membership, Hour, Seat / Locker & Purchase Slot
+    // (FitFaat automatically performs biometric / eSSL sync inside User_Purchase_LibrarySlot)
     // ------------------------------------------------------------------
     const resolved = await resolveFitFaatIds({
       planText: planDuration,
@@ -467,6 +476,11 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
     });
     rawTrace.purchaseSlot = slotRes.data;
 
+    let gymUserMembershipId = "";
+    let fitfaatGymUserId = "";
+    let codeEssl = "";
+    let fitfaatQrCodeUrl = "";
+
     const purchasedMembershipId =
       slotRes.data?.Data?.GymUserLibraryMembershipId ||
       slotRes.data?.Data?.GymUserMembershipId ||
@@ -474,56 +488,52 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       "";
     if (purchasedMembershipId) {
       gymUserMembershipId = String(purchasedMembershipId);
-    } else if (fitfaatUserId && slotRes.data?.IsSuccess) {
-      // Refresh membership list AFTER slot purchase to obtain the new GymUserMembershipId (for QR_GU<id>)
-      const postCheckRes = await fitfaatPost("/Api/Web/Check_Add_Get_GymUser_In_Gym", {
-        MasterId: FITFAAT_CONFIG.masterId,
-        UserId: fitfaatUserId,
-        IsGetMembershipList: "true",
-        IsLoadPTList: "false",
-        IsLoadPaymentHistory: "false",
-      });
-      rawTrace.checkMembershipAfter = postCheckRes.data;
-      const list = postCheckRes.data?.Data?.MembershipList || postCheckRes.data?.Data?.GymUserMembershipList;
-      if (Array.isArray(list) && list.length > 0 && list[0]?.GymUserMembershipId) {
-        gymUserMembershipId = String(list[0].GymUserMembershipId);
-      }
+    }
+    if (slotRes.data?.Data?.GymUserId) {
+      fitfaatGymUserId = String(slotRes.data.Data.GymUserId);
     }
 
     // ------------------------------------------------------------------
-    // STEP 3: Sync Student + Membership to eSSL Biometric / QR Machine (DeviceNo must be integer index e.g. "1")
+    // STEP 3: Fetch official Code_ESSL_QRCodeUrl from User_Get_LibrarySlot_List
     // ------------------------------------------------------------------
+    let qrListOk = false;
+    if (fitfaatUserId) {
+      const slotListRes = await getFitFaatLibrarySlotList(fitfaatUserId);
+      rawTrace.librarySlotList = slotListRes.data;
+      qrListOk = Boolean(slotListRes.data?.IsSuccess);
+      const list = Array.isArray(slotListRes.data?.Data) ? slotListRes.data!.Data! : [];
+      const matched =
+        list.find(
+          (item) =>
+            (gymUserMembershipId && String(item.GymUserLibraryMembershipId) === gymUserMembershipId) ||
+            (Number(item.GymLibrarySeatId) === Number(resolved.fitfaatSeatId) &&
+              item.FromDate === fromDate &&
+              (item.FromTime || "").toUpperCase() === fromTime.toUpperCase())
+        ) || list[0];
+
+      if (matched) {
+        if (matched.GymUserId) fitfaatGymUserId = String(matched.GymUserId);
+        if (matched.Code_ESSL) codeEssl = String(matched.Code_ESSL).trim();
+        if (matched.Code_ESSL_QRCodeUrl) fitfaatQrCodeUrl = String(matched.Code_ESSL_QRCodeUrl).trim();
+      }
+    }
+
     const fitfaatQrString = codeEssl
       ? (codeEssl.startsWith("QR_") ? codeEssl : `QR_${codeEssl}`)
-      : (gymUserMembershipId ? `QR_GU${gymUserMembershipId}` : (qrPassToken || ""));
-    const bioRes = await fitfaatPost("/Api/Web/User_Biometric", {
-      MasterId: FITFAAT_CONFIG.masterId,
-      UserId: fitfaatUserId || cleanMobile,
-      UserMobile: cleanMobile,
-      Type: "Add",
-      DeviceNo: "1",
-      GymUserMembershipId: gymUserMembershipId || "1",
-      QrCode: fitfaatQrString,
-      CardNo: fitfaatQrString,
-      Pin: biometricPin || "",
-      BiometricPin: biometricPin || "",
-      Passcode: biometricPin || "",
-    });
-    rawTrace.biometric = bioRes.data;
+      : "";
 
     const regOk = Boolean(regRes.data?.IsSuccess);
     const prospectOk = Boolean(prospectRes.data?.IsSuccess);
     const slotOk = Boolean(slotRes.data?.IsSuccess);
-    const bioOk = Boolean(bioRes.data?.IsSuccess);
 
     const statusMessages: string[] = [];
     if (regRes.data?.Message) statusMessages.push(`Reg(${regOk ? "OK" : "ERR"}): ${regRes.data.Message}`);
     if (prospectRes.data?.Message) statusMessages.push(`Prospect(${prospectOk ? "OK" : "ERR"}): ${prospectRes.data.Message}`);
     if (slotRes.data?.Message) statusMessages.push(`Slot(${slotOk ? "OK" : "ERR"}): ${slotRes.data.Message}`);
-    if (bioRes.data?.Message) statusMessages.push(`Device(${bioOk ? "OK" : "ERR"}): ${bioRes.data.Message}`);
+    if (fitfaatQrCodeUrl) statusMessages.push(`QR(${qrListOk ? "OK" : "ERR"}): ${fitfaatQrCodeUrl}`);
 
     const syncStatus: "synced" | "partial" | "failed" =
-      slotOk && bioOk ? "synced" : slotOk || regOk || prospectOk ? "partial" : "failed";
+      slotOk && Boolean(fitfaatQrCodeUrl) ? "synced" : slotOk || regOk || prospectOk ? "partial" : "failed";
 
     return {
       success: syncStatus !== "failed",
@@ -534,7 +544,8 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       fitfaatUserId: fitfaatUserId || undefined,
       fitfaatGymUserId: fitfaatGymUserId || undefined,
       codeEssl: codeEssl || undefined,
-      fitfaatQrCode: codeEssl ? fitfaatQrString : undefined,
+      fitfaatQrCode: fitfaatQrString || undefined,
+      fitfaatQrCodeUrl: fitfaatQrCodeUrl || undefined,
       fitfaatMembershipId: resolved.membershipId,
       fitfaatMembershipHoursId: resolved.membershipHoursId,
       fitfaatSeatId: resolved.fitfaatSeatId,

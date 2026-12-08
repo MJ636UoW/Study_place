@@ -125,6 +125,7 @@ export async function sendWhatsAppBookingPass(params: {
   startHour?: number | null;
   dailySlot?: string;
   qrGeneratedAt?: Date | string;
+  qrImageUrlOverride?: string;
   amountRupees?: string;
 }): Promise<WhatsAppDispatchResult> {
   const {
@@ -139,11 +140,14 @@ export async function sendWhatsAppBookingPass(params: {
     startHour,
     dailySlot,
     qrGeneratedAt,
+    qrImageUrlOverride,
     amountRupees,
   } = params;
-  const qrLink = qrPassToken
-    ? `https://elitestudyzone.in/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
-    : "https://elitestudyzone.in/dashboard?tab=profile";
+  const qrLink = qrImageUrlOverride
+    ? qrImageUrlOverride
+    : qrPassToken
+      ? `https://elitestudyzone.in/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
+      : "https://elitestudyzone.in/dashboard?tab=profile";
 
   const validity = startDate
     ? describeQrPassValidity({

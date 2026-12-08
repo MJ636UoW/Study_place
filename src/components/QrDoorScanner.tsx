@@ -18,6 +18,8 @@ interface ApprovedBookingInfo {
   startHour?: number | null;
   dailySlot?: string;
   qrPassToken?: string;
+  fitfaatQrUrl?: string;
+  fitfaatCodeEssl?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -244,12 +246,25 @@ export function QrDoorScanner({
           className="shrink-0 p-1.5 bg-white rounded-lg border border-ivory-200 hover:border-emerald-500 transition-colors"
           title="Tap to enlarge QR for door scanner"
         >
-          <QrCodeSvg value={studentPassPayload} size={112} />
+          {approvedReservation.fitfaatQrUrl ? (
+            <img
+              src={approvedReservation.fitfaatQrUrl}
+              alt="Official eSSL Door QR"
+              className="w-28 h-28 object-contain"
+            />
+          ) : (
+            <QrCodeSvg value={studentPassPayload} size={112} />
+          )}
         </button>
         <div className="space-y-1.5 text-left">
           <div className="text-xs font-serif font-bold text-charcoal-900">
             {customerName || "Verified Scholar"} • {approvedReservation.seatLabel}
           </div>
+          {approvedReservation.fitfaatCodeEssl && (
+            <div className="text-[11px] font-mono font-bold text-forest-800">
+              eSSL Biometric ID: {approvedReservation.fitfaatCodeEssl}
+            </div>
+          )}
           <div className={`text-[11px] font-mono font-bold ${isActiveNow ? "text-emerald-800" : "text-amber-800"}`}>
             {windowStatus?.windowLabel} IST
           </div>
@@ -314,7 +329,15 @@ export function QrDoorScanner({
               </button>
             </div>
             <div className="flex justify-center p-3 bg-white rounded-xl border border-ivory-300">
-              <QrCodeSvg value={studentPassPayload} size={240} />
+              {approvedReservation.fitfaatQrUrl ? (
+                <img
+                  src={approvedReservation.fitfaatQrUrl}
+                  alt="Official eSSL Door QR"
+                  className="w-60 h-60 object-contain"
+                />
+              ) : (
+                <QrCodeSvg value={studentPassPayload} size={240} />
+              )}
             </div>
             <div className="space-y-0.5 font-mono text-xs text-charcoal-700">
               <div className="font-bold text-charcoal-900 text-sm">{customerName || "Verified Member"}</div>
