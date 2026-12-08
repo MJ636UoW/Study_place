@@ -316,6 +316,9 @@ export interface FitFaatSyncResult {
   syncStatus: "synced" | "partial" | "failed";
   message: string;
   fitfaatUserId?: string;
+  fitfaatGymUserId?: string;
+  codeEssl?: string;
+  fitfaatQrCode?: string;
   fitfaatMembershipId?: number;
   fitfaatMembershipHoursId?: number;
   fitfaatSeatId?: number;
@@ -412,8 +415,10 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       fitfaatUserId = extractUserId(lookupRes.data);
     }
 
-    // Check existing FitFaat user/memberships via Check_Add_Get_GymUser_In_Gym (correct endpoint spelling)
+    // Check existing FitFaat user/memberships & Code_ESSL (e.g. "GU647677")
     let gymUserMembershipId = "";
+    let fitfaatGymUserId = "";
+    let codeEssl = "";
     if (fitfaatUserId) {
       const checkRes = await fitfaatPost("/Api/Web/Check_Add_Get_GymUser_In_Gym", {
         MasterId: FITFAAT_CONFIG.masterId,
@@ -423,6 +428,8 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
         IsLoadPaymentHistory: "false",
       });
       rawTrace.checkMembershipBefore = checkRes.data;
+      if (checkRes.data?.Data?.GymUserId) fitfaatGymUserId = String(checkRes.data.Data.GymUserId);
+      if (checkRes.data?.Data?.Code_ESSL) codeEssl = String(checkRes.data.Data.Code_ESSL).trim();
       const list = checkRes.data?.Data?.MembershipList || checkRes.data?.Data?.GymUserMembershipList;
       if (Array.isArray(list) && list.length > 0 && list[0]?.GymUserMembershipId) {
         gymUserMembershipId = String(list[0].GymUserMembershipId);
@@ -486,7 +493,9 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
     // ------------------------------------------------------------------
     // STEP 3: Sync Student + Membership to eSSL Biometric / QR Machine (DeviceNo must be integer index e.g. "1")
     // ------------------------------------------------------------------
-    const fitfaatQrString = gymUserMembershipId ? `QR_GU${gymUserMembershipId}` : (qrPassToken || "");
+    const fitfaatQrString = codeEssl
+      ? (codeEssl.startsWith("QR_") ? codeEssl : `QR_${codeEssl}`)
+      : (gymUserMembershipId ? `QR_GU${gymUserMembershipId}` : (qrPassToken || ""));
     const bioRes = await fitfaatPost("/Api/Web/User_Biometric", {
       MasterId: FITFAAT_CONFIG.masterId,
       UserId: fitfaatUserId || cleanMobile,
@@ -523,6 +532,9 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
         statusMessages.join(" | ") ||
         `Synced student to FitFaat & eSSL machine ${FITFAAT_CONFIG.deviceId}`,
       fitfaatUserId: fitfaatUserId || undefined,
+      fitfaatGymUserId: fitfaatGymUserId || undefined,
+      codeEssl: codeEssl || undefined,
+      fitfaatQrCode: codeEssl ? fitfaatQrString : undefined,
       fitfaatMembershipId: resolved.membershipId,
       fitfaatMembershipHoursId: resolved.membershipHoursId,
       fitfaatSeatId: resolved.fitfaatSeatId,
