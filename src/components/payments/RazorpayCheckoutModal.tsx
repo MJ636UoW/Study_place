@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
+import { validateUpiUtrFormat } from "@/lib/payments/utrValidation";
 
 export interface BookingCheckoutMeta {
   seatId?: string;
@@ -253,17 +254,21 @@ export function RazorpayCheckoutModal({
   };
 
   // Confirm and Verify Payment (Server-side validation)
-  const cleanUtr = utrNumber.replace(/\D/g, "");
-  const isUtrValid = cleanUtr.length === 12;
+  const utrValidation = validateUpiUtrFormat(utrNumber);
+  const cleanUtr = utrValidation.cleanUtr;
+  const isUtrValid = utrValidation.valid;
 
   const handleFinalizeVerification = async (
     orderIdParam?: string,
     paymentIdParam?: string,
     signatureParam?: string
   ) => {
-    // If not a gateway callback, require valid 12-digit UTR
+    // If not a gateway callback, require genuine 12-digit UTR & 10-digit student phone
     if (!paymentIdParam && !isUtrValid) {
-      setErrorMessage("Mandatory: Please enter the complete 12-digit UPI UTR / Transaction Reference from your payment receipt.");
+      setErrorMessage(
+        utrValidation.error ||
+          "Mandatory: Please enter the complete genuine 12-digit UPI UTR / Transaction Reference from your payment receipt."
+      );
       setFlowStep("select");
       return;
     }
@@ -741,8 +746,8 @@ export function RazorpayCheckoutModal({
                     <label className="text-[11px] font-bold text-charcoal-900 block">
                       Enter 12-Digit UPI UTR Reference <span className="text-rose-600">*</span>
                     </label>
-                    <span className={`text-[10px] font-mono font-bold ${isUtrValid ? "text-emerald-700" : "text-amber-700"}`}>
-                      {isUtrValid ? "✓ 12 Digits Verified" : `${cleanUtr.length}/12 Digits`}
+                    <span className={`text-[10px] font-mono font-bold ${isUtrValid ? "text-emerald-700" : cleanUtr.length === 12 ? "text-rose-700" : "text-amber-700"}`}>
+                      {isUtrValid ? "✓ 12-Digit UTR Format Valid" : cleanUtr.length === 12 ? "✕ Dummy/Invalid UTR" : `${cleanUtr.length}/12 Digits`}
                     </span>
                   </div>
                   <input
@@ -754,6 +759,14 @@ export function RazorpayCheckoutModal({
                     className="w-full px-3 py-2 text-xs border border-charcoal-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono font-bold tracking-wider"
                     required
                   />
+                  {cleanUtr.length === 12 && !utrValidation.valid && (
+                    <div className="text-[11px] text-rose-700 font-sans font-semibold">
+                      {utrValidation.error}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-charcoal-500 font-sans">
+                    Your Door QR & FitFaat pass remain locked until Admin verifies this transaction against the bank statement.
+                  </p>
                   <Button
                     variant="primary"
                     disabled={!isUtrValid}

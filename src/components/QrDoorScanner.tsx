@@ -168,7 +168,7 @@ export function QrDoorScanner({
     setScannerOpen(false);
   };
 
-  if (hasPendingReservation) {
+  if (!approvedReservation && hasPendingReservation) {
     return (
       <div className="space-y-1.5">
         <span className="text-[10px] uppercase font-mono tracking-widest text-forest-800 font-semibold">

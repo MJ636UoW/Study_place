@@ -8,6 +8,7 @@ import { bookingsFixture } from "@/fixtures";
 import { getIstDateAndHour, normalizeSeatId } from "@/lib/dateUtils";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 import { getLiveSeatsAvailability } from "@/lib/booking/seatAvailabilityServer";
+import { validateUpiUtrFormat } from "@/lib/payments/utrValidation";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,16 @@ export async function GET(req: NextRequest) {
     // 1. Release expired holds first
     BookingEngine.releaseExpiredHolds();
 
-    // 2. Fetch engine allocations & requests
-    const engineAllocs = BookingEngine.getAllAllocations().filter((a) => a.userId === userId);
-    const engineReqs = BookingEngine.getAllRequests().filter((r) => r.userId === userId);
+    // 2. Fetch engine allocations & requests (case-insensitive email/userId match)
+    const userLower = userId.trim().toLowerCase();
+    const engineAllocs = BookingEngine.getAllAllocations().filter(
+      (a) => (a.userId || "").trim().toLowerCase() === userLower
+    );
+    const engineReqs = BookingEngine.getAllRequests().filter(
+      (r: any) =>
+        (r.userId || "").trim().toLowerCase() === userLower ||
+        (r.userEmail || "").trim().toLowerCase() === userLower
+    );
 
     // Also include persistent MongoDB bookings (with Door PIN & FitFaat sync metadata)
     let mongoBookings: any[] = [];
@@ -30,7 +38,7 @@ export async function GET(req: NextRequest) {
       if (await isMongoAvailable()) {
         const { Booking } = await import("@/models/Booking");
         const docs = await Booking.find({
-          $or: [{ userEmail: userId.toLowerCase() }, { userId }],
+          $or: [{ userEmail: userLower }, { userId }, { userId: userLower }],
         })
           .sort({ createdAt: -1 })
           .lean();
@@ -49,6 +57,70 @@ export async function GET(req: NextRequest) {
         });
       }
     } catch {}
+
+    // Merge engine requests + active allocations that are not yet in mongoBookings (ensures Student Dashboard updates immediately upon Admin Approval even without MongoDB)
+    const seenRefs = new Set(mongoBookings.map((b: any) => b.bookingRef));
+    const mergedBookings = [...mongoBookings];
+
+    for (const r of engineReqs as any[]) {
+      const ref = r.requestNumber || r.id;
+      if (!ref || seenRefs.has(ref)) continue;
+      seenRefs.add(ref);
+
+      const alloc: any = engineAllocs.find(
+        (a) => a.bookingRequestId === r.id || a.bookingRequestId === ref
+      );
+      const isConfirmed = r.status === "approved" || alloc?.status === "active";
+      const isCancelled = r.status === "rejected" || r.status === "cancelled";
+      const emailForQr = (r.userEmail || r.userId || userId || "student@elitestudyzone.in").toLowerCase();
+      const startStr = (r.startDate || "").slice(0, 10);
+      const endStr = (r.endDate || r.startDate || "").slice(0, 10);
+      const doorPin = isConfirmed ? (r.doorPin || alloc?.passCode || ref) : "";
+      const qrPassToken = isConfirmed
+        ? r.qrPassToken ||
+          alloc?.qrPassToken ||
+          generateCustomerQrToken({
+            bookingRef: ref,
+            userEmail: emailForQr,
+            seatId: r.seatId || "seat-04",
+            startDate: startStr,
+            endDate: endStr,
+          })
+        : "";
+
+      mergedBookings.push({
+        _id: ref,
+        bookingRef: ref,
+        userId: emailForQr,
+        userName: r.userName || "Scholar",
+        userEmail: emailForQr,
+        userPhone: r.userPhone || "",
+        seatId: r.seatId || "seat-04",
+        seatLabel: r.seatLabel || r.seatId || "Workstation Desk",
+        lockerLabel: r.lockerLabel || "None",
+        tierName: r.planId || "Workstation Session",
+        hours: Number(r.hours || 2),
+        startHour: r.startHour ?? null,
+        dailySlot: r.dailySlot || "",
+        startDate: startStr,
+        endDate: endStr,
+        status: isConfirmed ? "confirmed" : isCancelled ? "cancelled" : "pending",
+        amountPaise: r.totalPricePaise || 9900,
+        utrNumber: r.utrNumber || "",
+        doorPin,
+        biometricPassCode: doorPin,
+        qrPassToken,
+        fitfaatUserId: r.fitfaatUserId || "",
+        fitfaatQrUrl: isConfirmed ? (r.fitfaatQrUrl || alloc?.fitfaatQrUrl || "") : "",
+        fitfaatCodeEssl: isConfirmed ? (r.fitfaatCodeEssl || alloc?.fitfaatCodeEssl || "") : "",
+        createdAt: r.createdAt || new Date().toISOString(),
+        updatedAt: r.updatedAt || new Date().toISOString(),
+      });
+    }
+
+    const totalConfirmedHours = mergedBookings
+      .filter((b: any) => b.status === "confirmed")
+      .reduce((sum: number, b: any) => sum + Number(b.hours || 2), 0);
 
     // 3. Queue any upcoming membership ending reminders if ending in <= 3 days
     NotificationService.queueMembershipEndingReminders(
@@ -70,7 +142,8 @@ export async function GET(req: NextRequest) {
       userId,
       allocations: engineAllocs,
       requests: engineReqs,
-      bookings: mongoBookings,
+      bookings: mergedBookings,
+      totalConfirmedHours,
       notifications,
     });
   } catch (error: unknown) {
@@ -116,6 +189,51 @@ export async function POST(req: NextRequest) {
     const name = booking.name || (cookieName ? decodeURIComponent(cookieName) : "Scholar");
     const doorPin = booking.doorPin || cookiePin || "394821";
     const phone = booking.phone || req.cookies.get("esz_student_phone")?.value || "";
+    const cleanPhoneDigits = String(phone).replace(/\D/g, "").slice(-10);
+    if (cleanPhoneDigits.length !== 10) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "PHONE_REQUIRED",
+          message: "A valid 10-digit WhatsApp/mobile number is required for FitFaat & Door QR pass generation.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const rawUtr = String(booking.utrNumber || "").trim();
+    if (rawUtr) {
+      const utrCheck = validateUpiUtrFormat(rawUtr);
+      if (!utrCheck.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "INVALID_UTR",
+            message: utrCheck.error || "Invalid 12-digit UPI UTR reference.",
+          },
+          { status: 400 }
+        );
+      }
+      const reqIdCandidate = booking.bookingRef || booking.id || "";
+      const dupUtr = BookingEngine.getAllRequests().find(
+        (r: any) =>
+          r.utrNumber === utrCheck.cleanUtr &&
+          r.id !== reqIdCandidate &&
+          r.requestNumber !== reqIdCandidate &&
+          r.status !== "rejected" &&
+          r.status !== "cancelled"
+      );
+      if (dupUtr) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "DUPLICATE_UTR",
+            message: "This 12-digit UPI UTR reference was already submitted for another booking.",
+          },
+          { status: 409 }
+        );
+      }
+    }
     const isPendingAdminApproval =
       booking.paymentStatus === "awaiting_verification" ||
       booking.requestStatus === "pending_approval" ||

@@ -228,6 +228,7 @@ function BookContent() {
   const [guestEmail, setGuestEmail] = useState<string>("");
   const [guestPhone, setGuestPhone] = useState<string>("");
   const [guestNotes, setGuestNotes] = useState<string>("");
+  const [holdFormError, setHoldFormError] = useState<string | null>(null);
   const [holdResult, setHoldResult] = useState<HoldResponse | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
 
@@ -490,6 +491,24 @@ function BookContent() {
     e.preventDefault();
     if (!selectedSeat) return;
 
+    const cleanName = guestName.trim();
+    const cleanEmail = guestEmail.trim();
+    const cleanPhoneDigits = guestPhone.replace(/\D/g, "").slice(-10);
+
+    if (cleanName.length < 2) {
+      setHoldFormError("Please enter the student's full name.");
+      return;
+    }
+    if (!cleanEmail.includes("@")) {
+      setHoldFormError("Please enter a valid contact email address for Door QR delivery.");
+      return;
+    }
+    if (cleanPhoneDigits.length !== 10) {
+      setHoldFormError("Please enter a valid 10-digit WhatsApp mobile number (required for FitFaat & eSSL Door QR pass).");
+      return;
+    }
+
+    setHoldFormError(null);
     setIsSubmittingHold(true);
     try {
       const res = await bookingAdapter.submitHold({
@@ -497,9 +516,9 @@ function BookContent() {
         startDate,
         endDate: calculatedEndDate,
         duration: durationTypeForEngine,
-        guestName,
-        guestEmail,
-        specialRequests: `${guestNotes} | Time: ${timeSlotLabel} | Locker: ${withLocker ? selectedLocker.label : "None"}`,
+        guestName: cleanName,
+        guestEmail: cleanEmail,
+        specialRequests: `${guestNotes} | Phone: ${cleanPhoneDigits} | Time: ${timeSlotLabel} | Locker: ${withLocker ? selectedLocker.label : "None"}`,
       });
 
       res.totalPrice = totalPayableAmount;
@@ -507,7 +526,7 @@ function BookContent() {
       setIsSubmittingHold(false);
     } catch {
       setIsSubmittingHold(false);
-      alert("Error submitting hold request.");
+      setHoldFormError("Error submitting hold request. Please try again.");
     }
   };
 
@@ -1368,6 +1387,12 @@ function BookContent() {
             <div className="p-3 border border-emerald-300 bg-emerald-50 text-[11px] font-sans text-emerald-900 rounded-lg">
               ✨ Instant checkout via Google Pay, PhonePe, Paytm, or UPI QR code. Your QR Code Door Scanner access activates strictly for your booked time slot upon verification. To exit, press the interior exit button.
             </div>
+
+            {holdFormError && (
+              <div className="p-3 bg-rose-50 border border-rose-300 text-rose-900 rounded-lg text-xs font-sans font-semibold">
+                {holdFormError}
+              </div>
+            )}
           </form>
         )}
       </Dialog>

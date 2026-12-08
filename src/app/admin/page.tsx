@@ -467,6 +467,7 @@ export default function AdminPage() {
 
   // Status feedback toast
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [approvingRequestId, setApprovingRequestId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setStatusMessage(msg);
@@ -513,6 +514,8 @@ export default function AdminPage() {
 
   // Handlers for Queues
   const handleApproveRequest = async (requestId: string) => {
+    if (approvingRequestId === requestId) return;
+    setApprovingRequestId(requestId);
     try {
       const resp = await fetch("/api/admin/requests", {
         method: "POST",
@@ -526,13 +529,20 @@ export default function AdminPage() {
       });
       const res = await resp.json();
       if (resp.ok && res.success) {
+        setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
         showToast(res.message || `Request Approved! QR Code Door Scanner enabled for student's booked slot and dispatched via WhatsApp & Email.`);
         await fetchServerRequests();
       } else {
+        if (String(res.message || "").includes("current: approved")) {
+          setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
+          await fetchServerRequests();
+        }
         showToast(`Approval Failed: ${res.message || "Unable to approve request"}`);
       }
     } catch {
       showToast("Approval Failed: Network error while contacting admin API.");
+    } finally {
+      setApprovingRequestId(null);
     }
   };
 
@@ -926,14 +936,21 @@ export default function AdminPage() {
                       <Button
                         variant="primary"
                         size="sm"
+                        disabled={approvingRequestId === req.id}
+                        isLoading={approvingRequestId === req.id}
                         onClick={() => handleApproveRequest(req.id)}
                         className={hasUtr ? "bg-emerald-700 hover:bg-emerald-600 text-white font-bold" : ""}
                       >
-                        {hasUtr ? "✅ Verify Payment & Activate QR Access" : "Approve Hold (15 Min)"}
+                        {approvingRequestId === req.id
+                          ? "Syncing FitFaat & Activating QR..."
+                          : hasUtr
+                            ? "✅ Verify Payment & Activate QR Access"
+                            : "Approve Hold (15 Min)"}
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={approvingRequestId === req.id}
                         className="text-red-800 hover:bg-red-50 hover:text-red-950"
                         onClick={() => handleRejectRequest(req.id)}
                       >

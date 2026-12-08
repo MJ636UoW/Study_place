@@ -604,6 +604,45 @@ export class BookingEngine {
   }
 
   /**
+   * Persist QR pass, Door PIN & FitFaat sync metadata back onto the in-memory request/allocation
+   * so student /dashboard reflects approval immediately even if MongoDB is temporarily unreachable.
+   */
+  public static markRequestApprovedMetadata(
+    bookingRef: string,
+    meta: {
+      qrPassToken?: string;
+      fitfaatQrUrl?: string;
+      fitfaatCodeEssl?: string;
+      fitfaatUserId?: string;
+      doorPin?: string;
+    }
+  ) {
+    const req = memoryRequests.find(
+      (r) => r.id === bookingRef || r.requestNumber === bookingRef
+    ) as any;
+    if (req) {
+      req.status = "approved";
+      req.updatedAt = new Date().toISOString();
+      if (meta.qrPassToken) req.qrPassToken = meta.qrPassToken;
+      if (meta.fitfaatQrUrl) req.fitfaatQrUrl = meta.fitfaatQrUrl;
+      if (meta.fitfaatCodeEssl) req.fitfaatCodeEssl = meta.fitfaatCodeEssl;
+      if (meta.fitfaatUserId) req.fitfaatUserId = meta.fitfaatUserId;
+      if (meta.doorPin) req.doorPin = meta.doorPin;
+    }
+
+    const alloc = memoryAllocations.find(
+      (a) => a.bookingRequestId === bookingRef || a.id === bookingRef
+    ) as any;
+    if (alloc) {
+      alloc.status = "active";
+      if (meta.doorPin) alloc.passCode = meta.doorPin;
+      if (meta.qrPassToken) alloc.qrPassToken = meta.qrPassToken;
+      if (meta.fitfaatQrUrl) alloc.fitfaatQrUrl = meta.fitfaatQrUrl;
+      if (meta.fitfaatCodeEssl) alloc.fitfaatCodeEssl = meta.fitfaatCodeEssl;
+    }
+  }
+
+  /**
    * Step 3: Verified captured payment confirms the booking while the hold remains valid.
    * INVARIANT: Late payment after expiry or cancellation NEVER steals another member's seat.
    * Routes money to refunds.

@@ -258,6 +258,18 @@ export default function DashboardPage() {
           updatedAt: b.updatedAt ? new Date(b.updatedAt).toISOString() : undefined,
         }));
         setReservations(mapped);
+        try {
+          localStorage.setItem("esz_student_bookings", JSON.stringify(mapped));
+        } catch (_) {}
+        const confirmedHours = Number(
+          data.totalConfirmedHours ||
+            mapped
+              .filter((m) => m.paymentStatus === "paid")
+              .reduce((sum, m) => sum + Number(m.hours || 2), 0)
+        );
+        if (confirmedHours > 0) {
+          setAllocatedHours((prev) => Math.max(prev, confirmedHours));
+        }
       }
     } catch (e) {
       console.error("Failed to load member telemetry:", e);

@@ -4,7 +4,7 @@ import { sendBookingConfirmationEmail } from "@/lib/mailer";
 import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 import { Booking } from "@/models/Booking";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
-import type { ApprovedUtrBookingPayload } from "./bookingEngine";
+import { BookingEngine, type ApprovedUtrBookingPayload } from "./bookingEngine";
 
 /**
  * Server-only dispatch executed after an admin approves a submitted UPI payment booking:
@@ -97,6 +97,15 @@ export async function dispatchApprovalSideEffects(payload: ApprovedUtrBookingPay
   } catch (userSaveErr) {
     console.warn("[Admin Approval] User save error (continuing booking persist):", userSaveErr);
   }
+
+  // Always update in-memory engine state immediately so Student Dashboard reflects approval & QR without delay
+  BookingEngine.markRequestApprovedMetadata(bookingRef, {
+    qrPassToken,
+    fitfaatQrUrl: fitfaatResult?.fitfaatQrCodeUrl || "",
+    fitfaatCodeEssl: fitfaatResult?.codeEssl || "",
+    fitfaatUserId: fitfaatResult?.fitfaatUserId || existingFitFaatUserId || "",
+    doorPin,
+  });
 
   try {
     if (await isMongoAvailable()) {

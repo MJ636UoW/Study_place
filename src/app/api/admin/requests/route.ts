@@ -14,7 +14,19 @@ async function hydratePendingFromMongo(): Promise<void> {
   try {
     if (await isMongoAvailable()) {
       const dbPending = await Booking.find({ status: "pending" }).sort({ createdAt: -1 }).lean();
+      const existingReqs = BookingEngine.getAllRequests();
       for (const b of dbPending) {
+        const memExisting = existingReqs.find(
+          (r) => r.id === b.bookingRef || r.requestNumber === b.bookingRef
+        );
+        if (
+          memExisting &&
+          (memExisting.status === "approved" ||
+            memExisting.status === "rejected" ||
+            memExisting.status === "expired")
+        ) {
+          continue;
+        }
         BookingEngine.addPendingUtrBooking({
           id: b.bookingRef,
           requestNumber: b.bookingRef,
@@ -87,6 +99,16 @@ export async function POST(request: NextRequest) {
 
     if (action === "approve") {
       const result = await AdminService.approveRequest(requestId, staffId, holdDurationMinutes || 15);
+      if (!result.success && result.error === "INVALID_STATUS" && result.message.includes("current: approved")) {
+        return NextResponse.json(
+          {
+            success: true,
+            alreadyApproved: true,
+            message: "Payment was already verified & approved! Refreshing queue.",
+          },
+          { status: 200 }
+        );
+      }
       let fitfaatInfo = "";
       if (result.success && result.approvedPayload) {
         const ff = await dispatchApprovalSideEffects(result.approvedPayload);

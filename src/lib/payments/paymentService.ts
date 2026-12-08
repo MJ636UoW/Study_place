@@ -13,6 +13,7 @@
 
 import { RazorpayClient } from "./razorpay";
 import { BookingEngine } from "../booking/bookingEngine";
+import { validateUpiUtrFormat } from "./utrValidation";
 
 export interface CreateOrderInput {
   bookingRequestId: string;
@@ -155,12 +156,28 @@ export class PaymentService {
   public static async verifyAndConfirmPayment(input: VerifyPaymentInput): Promise<VerifyPaymentResult> {
     // 1. Strict validation of UPI UTR or Razorpay cryptographic signature
     if (input.razorpayPaymentId.startsWith("upi_utr_")) {
-      const utr = input.razorpayPaymentId.replace("upi_utr_", "").trim();
-      if (!/^\d{12}$/.test(utr)) {
+      const rawUtr = input.razorpayPaymentId.replace("upi_utr_", "").trim();
+      const utrCheck = validateUpiUtrFormat(rawUtr);
+      if (!utrCheck.valid) {
         return {
           success: false,
           error: "INVALID_UTR",
-          message: "Invalid UPI UTR reference. A genuine 12-digit transaction ID is required.",
+          message: utrCheck.error || "Invalid UPI UTR reference. A genuine 12-digit transaction ID is required.",
+        };
+      }
+      const duplicateReq = BookingEngine.getAllRequests().find(
+        (r: any) =>
+          r.utrNumber === utrCheck.cleanUtr &&
+          r.id !== input.bookingRequestId &&
+          r.requestNumber !== input.bookingRequestId &&
+          r.status !== "rejected" &&
+          r.status !== "cancelled"
+      );
+      if (duplicateReq) {
+        return {
+          success: false,
+          error: "DUPLICATE_UTR",
+          message: "This 12-digit UPI UTR reference has already been submitted for another booking.",
         };
       }
     } else {
