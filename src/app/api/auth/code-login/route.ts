@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findPassOrUserByCode } from "@/lib/hybridDb";
 import { signJwtToken, setAuthCookie } from "@/lib/auth";
 import { startStudySession } from "@/lib/sessions/studySessionService";
+import { TEST_101_PASS, isTest101Active } from "@/lib/testPass101";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,7 +14,26 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanCode = code.trim().toUpperCase();
-    let result: any = await findPassOrUserByCode(cleanCode);
+    let result: any = null;
+
+    if (
+      (cleanCode === "TEST101" ||
+        cleanCode === "TEST-101" ||
+        cleanCode === "TEST 101" ||
+        cleanCode === "GU649258") &&
+      (await isTest101Active())
+    ) {
+      result = {
+        name: TEST_101_PASS.name,
+        email: TEST_101_PASS.email,
+        pin: TEST_101_PASS.accessCode,
+        deskNumber: TEST_101_PASS.seatLabel,
+      };
+    }
+
+    if (!result) {
+      result = await findPassOrUserByCode(cleanCode);
+    }
 
     if (!result) {
       try {

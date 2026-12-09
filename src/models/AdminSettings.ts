@@ -50,6 +50,7 @@ export interface IAdminSettings extends Document {
   // QR Door Scanner Security Settings
   doorQrCode?: string;
   doorUnlockApiUrl?: string;
+  testPass101Active?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -103,6 +104,7 @@ const AdminSettingsSchema: Schema<IAdminSettings> = new Schema(
     lockerCount: { type: Number, default: 15 },
     doorQrCode: { type: String, default: "ESZ-DOOR-SDE7261100184", trim: true },
     doorUnlockApiUrl: { type: String, default: "", trim: true },
+    testPass101Active: { type: Boolean, default: true },
   },
   {
     timestamps: true,

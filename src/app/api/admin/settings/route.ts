@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { AdminSettings } from "@/models/AdminSettings";
 import { hashPassword, comparePassword } from "@/lib/auth";
+import { isTest101Active, setTest101Active } from "@/lib/testPass101";
 
 // Resilient memory cache if MongoDB is offline
 let cachedSettings = {
@@ -107,6 +108,7 @@ export async function GET() {
           lockerCount: settings.lockerCount || cachedSettings.lockerCount,
           doorQrCode: settings.doorQrCode || cachedSettings.doorQrCode,
           doorUnlockApiUrl: settings.doorUnlockApiUrl || cachedSettings.doorUnlockApiUrl,
+          testPass101Active: await isTest101Active(),
         },
       });
     }
@@ -121,6 +123,7 @@ export async function GET() {
       razorpayKeySecret: cachedSettings.razorpayKeySecret ? "••••••••" : "",
       stripeSecretKey: cachedSettings.stripeSecretKey ? "••••••••" : "",
       gmailAppPass: cachedSettings.gmailAppPass ? "••••••••" : "",
+      testPass101Active: await isTest101Active(),
     },
   });
 }
@@ -175,6 +178,7 @@ export async function POST(req: NextRequest) {
       lockerCount,
       doorQrCode,
       doorUnlockApiUrl,
+      testPass101Active,
     } = body;
 
     const mongoOk = await isMongoAvailable();
@@ -444,6 +448,11 @@ export async function POST(req: NextRequest) {
       const val = String(doorUnlockApiUrl).trim();
       if (settingsDoc) settingsDoc.doorUnlockApiUrl = val;
       cachedSettings.doorUnlockApiUrl = val;
+    }
+
+    if (typeof testPass101Active === "boolean") {
+      await setTest101Active(testPass101Active);
+      if (settingsDoc) settingsDoc.testPass101Active = testPass101Active;
     }
 
     if (settingsDoc) {

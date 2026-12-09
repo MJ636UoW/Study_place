@@ -247,6 +247,8 @@ export default function AdminPage() {
   const [topBannerTextInput, setTopBannerTextInput] = useState("📍 Amrut Nagar, Ghatkopar West • 24/7 QR Code Door Access • Flexible Passes from ₹49/hr");
   const [doorQrCodeInput, setDoorQrCodeInput] = useState("ESZ-DOOR-SDE7261100184");
   const [doorUnlockApiUrlInput, setDoorUnlockApiUrlInput] = useState("");
+  const [testPass101Active, setTestPass101Active] = useState(true);
+  const [togglingTest101, setTogglingTest101] = useState(false);
   const [qrDoorLogs, setQrDoorLogs] = useState<Array<{
     id: string;
     userName: string;
@@ -363,6 +365,7 @@ export default function AdminPage() {
           if (s.lockerCount) setLockerCount(s.lockerCount);
           if (s.doorQrCode) setDoorQrCodeInput(s.doorQrCode);
           if (s.doorUnlockApiUrl !== undefined) setDoorUnlockApiUrlInput(s.doorUnlockApiUrl);
+          if (typeof s.testPass101Active === "boolean") setTestPass101Active(s.testPass101Active);
         }
       })
       .catch(() => {});
@@ -1202,6 +1205,82 @@ export default function AdminPage() {
                   </Link>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Permanent Unlimited Test 101 QR Card (Active Until Admin Disbands) */}
+          <div className="p-5 border-2 border-emerald-400 bg-emerald-50/60 rounded-xl flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <div className="p-2 bg-white border border-emerald-300 rounded-xl shadow-sm shrink-0">
+                <img
+                  src="https://www.fitfaat.com/Upload/CodeESSLQRCode/QR_GU649258_v2.png"
+                  alt="Test 101 Official FitFaat QR"
+                  className="w-28 h-28 object-contain"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <span className="font-serif text-lg font-bold text-charcoal-950">
+                    Test 101 — Unlimited Testing Pass
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 text-[10px] font-mono uppercase font-bold rounded border ${
+                      testPass101Active
+                        ? "bg-emerald-100 text-emerald-900 border-emerald-300"
+                        : "bg-rose-100 text-rose-900 border-rose-300"
+                    }`}
+                  >
+                    {testPass101Active ? "ACTIVE 24/7 • NO TIME LIMIT" : "DISBANDED / REVOKED"}
+                  </span>
+                </div>
+                <div className="text-xs font-mono text-charcoal-800">
+                  FitFaat Code_ESSL: <strong>GU649258</strong> • Portal Login Code: <strong>TEST101</strong> (test101@elitestudyzone.in)
+                </div>
+                <p className="text-xs text-charcoal-600 font-sans">
+                  Valid anytime 24/7 with zero slot expiry on website &amp; login until you click Disband below.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href="https://www.fitfaat.com/Upload/CodeESSLQRCode/QR_GU649258_v2.png"
+                target="_blank"
+                rel="noreferrer"
+                download="Test-101-QR_GU649258.png"
+                className="px-3 py-2 bg-white border border-emerald-400 text-emerald-900 rounded-lg text-xs font-bold hover:bg-emerald-100"
+              >
+                Download QR PNG
+              </a>
+              <Button
+                type="button"
+                variant={testPass101Active ? "danger" : "primary"}
+                size="sm"
+                isLoading={togglingTest101}
+                onClick={async () => {
+                  setTogglingTest101(true);
+                  const nextState = !testPass101Active;
+                  try {
+                    const res = await fetch("/api/admin/settings", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ testPass101Active: nextState }),
+                    });
+                    if (res.ok) {
+                      setTestPass101Active(nextState);
+                      showToast(
+                        nextState
+                          ? "Test 101 QR Pass is now ACTIVE (24/7 Open Testing)."
+                          : "Test 101 QR Pass DISBANDED! Door & login access revoked."
+                      );
+                    }
+                  } finally {
+                    setTogglingTest101(false);
+                  }
+                }}
+              >
+                {testPass101Active ? "Disband Test 101 QR" : "Reactivate Test 101 QR"}
+              </Button>
             </div>
           </div>
 

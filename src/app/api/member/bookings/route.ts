@@ -9,6 +9,7 @@ import { getIstDateAndHour, normalizeSeatId } from "@/lib/dateUtils";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 import { getLiveSeatsAvailability } from "@/lib/booking/seatAvailabilityServer";
 import { validateUpiUtrFormat } from "@/lib/payments/utrValidation";
+import { TEST_101_PASS, isTest101Active } from "@/lib/testPass101";
 
 export const dynamic = "force-dynamic";
 
@@ -115,6 +116,38 @@ export async function GET(req: NextRequest) {
         fitfaatCodeEssl: isConfirmed ? (r.fitfaatCodeEssl || alloc?.fitfaatCodeEssl || "") : "",
         createdAt: r.createdAt || new Date().toISOString(),
         updatedAt: r.updatedAt || new Date().toISOString(),
+      });
+    }
+
+    if (userLower === TEST_101_PASS.email && !seenRefs.has(TEST_101_PASS.bookingRef)) {
+      const test101Active = await isTest101Active();
+      mergedBookings.unshift({
+        _id: TEST_101_PASS.bookingRef,
+        bookingRef: TEST_101_PASS.bookingRef,
+        userId: TEST_101_PASS.email,
+        userName: TEST_101_PASS.name,
+        userEmail: TEST_101_PASS.email,
+        userPhone: TEST_101_PASS.phone,
+        seatId: TEST_101_PASS.seatId,
+        seatLabel: TEST_101_PASS.seatLabel,
+        lockerLabel: "None",
+        tierName: "Unlimited Test 101 Pass (No Time Limit)",
+        hours: 24,
+        startHour: null,
+        dailySlot: "24/7 Open Testing (Valid Until Disbanded)",
+        startDate: "2026-12-09",
+        endDate: "2099-12-31",
+        status: test101Active ? "confirmed" : "cancelled",
+        amountPaise: 0,
+        utrNumber: "TEST-101-OPEN",
+        doorPin: TEST_101_PASS.accessCode,
+        biometricPassCode: TEST_101_PASS.accessCode,
+        qrPassToken: TEST_101_PASS.codeEssl,
+        fitfaatUserId: TEST_101_PASS.fitfaatUserId,
+        fitfaatQrUrl: TEST_101_PASS.qrUrl,
+        fitfaatCodeEssl: TEST_101_PASS.codeEssl,
+        createdAt: "2026-12-09T13:30:00.000Z",
+        updatedAt: new Date().toISOString(),
       });
     }
 

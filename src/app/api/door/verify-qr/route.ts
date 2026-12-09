@@ -7,6 +7,7 @@ import { extractBookingRefFromQr, verifyCustomerQrSignature } from "@/lib/qr/qrT
 import { evaluateBookingTimeWindow } from "@/lib/dateUtils";
 import { FITFAAT_CONFIG } from "@/lib/fitfaat";
 import { BookingEngine } from "@/lib/booking/bookingEngine";
+import { TEST_101_PASS, isTest101Active, matchesTest101Qr } from "@/lib/testPass101";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,88 @@ function extractFitFaatCodeEssl(rawQr: string): string | null {
 
 async function verifyCustomerPass(rawQr: string) {
   const qr = (rawQr || "").trim();
+
+  // Permanent 24/7 Test 101 pass (no time/date limit until Admin disbands it)
+  if (matchesTest101Qr(qr)) {
+    const mongoOkTest = await isMongoAvailable();
+    const isActive = await isTest101Active();
+    if (!isActive) {
+      return {
+        status: 403,
+        body: {
+          success: false,
+          unlocked: false,
+          error: "PASS_DISBANDED",
+          message: "Access Denied: Test 101 QR pass has been disbanded by Admin.",
+        },
+      };
+    }
+
+    let relayUrl = process.env.FITFAAT_DOOR_UNLOCK_URL || "";
+    if (mongoOkTest) {
+      try {
+        const s = await AdminSettings.findOne().lean();
+        if (s?.doorUnlockApiUrl) relayUrl = s.doorUnlockApiUrl;
+      } catch {}
+    }
+
+    let hardwareRelayTriggered = false;
+    if (relayUrl) {
+      try {
+        const relayRes = await fetch(relayUrl, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${FITFAAT_CONFIG.bearerToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            MasterId: FITFAAT_CONFIG.masterId,
+            DeviceNo: FITFAAT_CONFIG.deviceId,
+            UserId: TEST_101_PASS.fitfaatUserId,
+            UserMobile: TEST_101_PASS.phone,
+            BookingRef: TEST_101_PASS.bookingRef,
+            SeatId: TEST_101_PASS.seatId,
+            QrCode: qr,
+            Timestamp: new Date().toISOString(),
+          }),
+          cache: "no-store",
+        });
+        hardwareRelayTriggered = relayRes.ok;
+      } catch {
+        hardwareRelayTriggered = false;
+      }
+    }
+
+    if (mongoOkTest) {
+      try {
+        await BiometricPunchLog.create({
+          pin: 101,
+          userName: TEST_101_PASS.name,
+          seatId: TEST_101_PASS.seatLabel,
+          type: "IN",
+          terminal: `Door Machine QR Reader (${FITFAAT_CONFIG.deviceId})`,
+          timestamp: new Date(),
+          matchedScore: 100,
+          verifyMode: 4,
+        });
+      } catch {}
+    }
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        unlocked: true,
+        hardwareRelayTriggered,
+        customerName: TEST_101_PASS.name,
+        bookingRef: TEST_101_PASS.bookingRef,
+        seatLabel: TEST_101_PASS.seatLabel,
+        windowLabel: "24/7 Open Testing (Valid Until Disbanded)",
+        message: "Door Unlocked for Test 101 (Seat no 3 • Valid 24/7 Until Disbanded)",
+      },
+    };
+  }
+
   const bookingRef = extractBookingRefFromQr(qr);
   const fitfaatCode = !bookingRef ? extractFitFaatCodeEssl(qr) : null;
 
