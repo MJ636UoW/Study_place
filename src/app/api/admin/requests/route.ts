@@ -4,6 +4,7 @@ import { BookingEngine } from "@/lib/booking/bookingEngine";
 import { dispatchApprovalSideEffects, markMongoBookingCancelled } from "@/lib/booking/serverApprovalDispatch";
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { Booking } from "@/models/Booking";
+import { getAllSessionsForAdmin } from "@/lib/sessions/studySessionService";
 
 function isAuthorizedAdmin(request: NextRequest): boolean {
   if (AdminService.verifyAdminAuth(request.headers)) return true;
@@ -68,11 +69,77 @@ export async function GET(request: NextRequest) {
   const expiringHolds = AdminService.getExpiringHolds();
   const exceptions = AdminService.getPaymentExceptions();
 
+  // Also fetch live confirmed bookings (MongoDB + BookingEngine) & documented student Login/Logout study sessions
+  let confirmedBookings: any[] = [];
+  const seenConfirmed = new Set<string>();
+  try {
+    if (await isMongoAvailable()) {
+      const dbConfirmed = await Booking.find({ status: "confirmed" }).sort({ createdAt: -1 }).limit(100).lean();
+      for (const b of dbConfirmed as any[]) {
+        seenConfirmed.add(b.bookingRef);
+        confirmedBookings.push({
+          bookingRef: b.bookingRef,
+          userName: b.userName,
+          userEmail: b.userEmail,
+          userPhone: b.userPhone || "",
+          seatId: b.seatId,
+          seatLabel: b.seatLabel || b.seatId,
+          lockerLabel: b.lockerLabel || "None",
+          tierName: b.tierName,
+          hours: b.hours || 2,
+          startHour: b.startHour ?? null,
+          dailySlot: b.dailySlot || "",
+          startDate: b.startDate ? new Date(b.startDate).toISOString().split("T")[0] : "",
+          endDate: b.endDate ? new Date(b.endDate).toISOString().split("T")[0] : "",
+          amountPaise: b.amountPaise || 0,
+          doorPin: b.doorPin || "",
+          qrPassToken: b.qrPassToken || "",
+          fitfaatCodeEssl: b.fitfaatCodeEssl || "",
+          fitfaatQrUrl: b.fitfaatQrUrl || "",
+          createdAt: b.createdAt,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("[Admin Confirmed Bookings] fetch warning:", err);
+  }
+
+  for (const r of BookingEngine.getAllRequests() as any[]) {
+    const ref = r.requestNumber || r.id;
+    if (r.status !== "approved" || !ref || seenConfirmed.has(ref)) continue;
+    seenConfirmed.add(ref);
+    confirmedBookings.push({
+      bookingRef: ref,
+      userName: r.userName || "Scholar",
+      userEmail: r.userEmail || r.userId,
+      userPhone: r.userPhone || "",
+      seatId: r.seatId,
+      seatLabel: r.seatLabel || r.seatId,
+      lockerLabel: r.lockerLabel || "None",
+      tierName: r.planId || "Workstation Session",
+      hours: r.hours || 2,
+      startHour: r.startHour ?? null,
+      dailySlot: r.dailySlot || "",
+      startDate: r.startDate || "",
+      endDate: r.endDate || r.startDate || "",
+      amountPaise: r.totalPricePaise || 0,
+      doorPin: r.doorPin || "",
+      qrPassToken: r.qrPassToken || "",
+      fitfaatCodeEssl: r.fitfaatCodeEssl || "",
+      fitfaatQrUrl: r.fitfaatQrUrl || "",
+      createdAt: r.createdAt || new Date().toISOString(),
+    });
+  }
+
+  const studySessions = await getAllSessionsForAdmin(100);
+
   return NextResponse.json({
     success: true,
     pendingRequests,
     expiringHolds,
     exceptions,
+    confirmedBookings,
+    studySessions,
   });
 }
 

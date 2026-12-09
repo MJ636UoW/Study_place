@@ -34,15 +34,16 @@ import {
   Clock,
   ShieldCheck,
   QrCode,
+  Play,
+  Square,
 } from "lucide-react";
-import { ConfigurationBanner } from "@/components/ui/ConfigurationBanner";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, Textarea } from "@/components/ui/Input";
 import { RazorpayCheckoutModal } from "@/components/payments/RazorpayCheckoutModal";
 import { QrDoorScanner } from "@/components/QrDoorScanner";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
-import { evaluateBookingTimeWindow, describeQrPassValidity } from "@/lib/dateUtils";
+import { evaluateBookingTimeWindow, describeQrPassValidity, getIstDateAndHour } from "@/lib/dateUtils";
 
 interface ReservationItem {
   id: string;
@@ -172,17 +173,97 @@ export default function DashboardPage() {
   };
 
   const [attendanceLogs, setAttendanceLogs] = useState<BiometricPunchItem[]>([]);
+  const [sessionSummary, setSessionSummary] = useState<{
+    activeSession: {
+      id: string;
+      loginAt: string;
+      logoutAt: string | null;
+      durationMinutes: number;
+      durationSeconds: number;
+      status: "active" | "completed";
+      seatLabel: string;
+      bookingRef: string;
+      source: string;
+    } | null;
+    sessions: Array<{
+      id: string;
+      loginAt: string;
+      logoutAt: string | null;
+      durationMinutes: number;
+      durationSeconds: number;
+      status: "active" | "completed";
+      seatLabel: string;
+      bookingRef: string;
+      source: string;
+    }>;
+    totalAllottedMinutes: number;
+    totalUsedMinutes: number;
+    totalUsedSeconds: number;
+    remainingMinutes: number;
+    remainingSeconds: number;
+  } | null>(null);
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
+  const [sessionActionLoading, setSessionActionLoading] = useState(false);
+
+  const loadStudySessions = async (emailToLoad: string, autoStartIfNone = false) => {
+    if (!emailToLoad || !emailToLoad.includes("@")) return;
+    try {
+      const r = await fetch(`/api/member/sessions?userId=${encodeURIComponent(emailToLoad)}`);
+      const d = await r.json();
+      if (d?.success) {
+        if (!d.activeSession && autoStartIfNone) {
+          const startedRes = await fetch("/api/member/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "start",
+              userEmail: emailToLoad,
+              userName: profileName || emailToLoad.split("@")[0],
+              source: "dashboard_open",
+            }),
+          });
+          const startedData = await startedRes.json();
+          if (startedData?.success) {
+            setSessionSummary(startedData);
+            return;
+          }
+        }
+        setSessionSummary(d);
+      }
+    } catch (_) {}
+  };
+
+  const handleToggleStudySession = async (action: "start" | "end") => {
+    if (!profileEmail) return;
+    setSessionActionLoading(true);
+    try {
+      const res = await fetch("/api/member/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          userEmail: profileEmail,
+          userName: profileName,
+          bookingRef: approvedReservation?.bookingRef || "",
+          seatId: approvedReservation?.seatId || "",
+          seatLabel: approvedReservation?.seatLabel || "",
+          source: "manual",
+        }),
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setSessionSummary(data);
+      }
+    } finally {
+      setSessionActionLoading(false);
+    }
+  };
 
   useEffect(() => {
-    fetch("/api/biometric")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.logs && Array.isArray(d.logs)) {
-          setAttendanceLogs(d.logs);
-        }
-      })
-      .catch(() => {});
-  }, []);
+    if (!sessionSummary?.activeSession) return;
+    const t = setInterval(() => setLiveNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [sessionSummary?.activeSession]);
 
   const [reservations, setReservations] = useState<ReservationItem[]>([]);
 
@@ -208,7 +289,7 @@ export default function DashboardPage() {
 
   // Cancellation Modal State
   const [cancellationTarget, setCancellationTarget] = useState<ReservationItem | null>(null);
-  const [cancellationDate, setCancellationDate] = useState("2026-11-01");
+  const [cancellationDate, setCancellationDate] = useState(() => getIstDateAndHour().todayStr);
   const [cancellationReason, setCancellationReason] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancellationResult, setCancellationResult] = useState<string | null>(null);
@@ -279,6 +360,31 @@ export default function DashboardPage() {
   useEffect(() => {
     if (profileEmail) {
       refreshMemberData(profileEmail);
+      loadStudySessions(profileEmail, true);
+      fetch("/api/door/qr-unlock")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.logs)) {
+            const cleanEmail = profileEmail.trim().toLowerCase();
+            const mine = d.logs.filter(
+              (l: any) =>
+                (l.userName || "").toLowerCase().includes((profileName || "").toLowerCase()) ||
+                (l.bookingRef || "").toLowerCase().includes(cleanEmail)
+            );
+            setAttendanceLogs(
+              mine.map((l: any) => ({
+                id: l.id || String(Date.now()),
+                userName: l.userName || profileName,
+                seatId: l.seatId || "Door",
+                type: "check_in" as const,
+                timestamp: l.timestamp || new Date().toISOString(),
+                terminal: l.method || "eSSL QR Scanner",
+                matchedScore: 100,
+              }))
+            );
+          }
+        })
+        .catch(() => {});
     }
   }, [profileEmail]);
 
@@ -442,6 +548,40 @@ export default function DashboardPage() {
     });
   }, [approvedReservation]);
 
+  const liveSessionMetrics = useMemo(() => {
+    const allottedSecs = (sessionSummary?.totalAllottedMinutes ?? allocatedHours * 60) * 60;
+    const active = sessionSummary?.activeSession || null;
+    const completedSecs = (sessionSummary?.sessions || [])
+      .filter((s) => s.status === "completed")
+      .reduce((sum, s) => sum + (s.durationSeconds || s.durationMinutes * 60), 0);
+    const activeElapsedSecs = active
+      ? Math.max(0, Math.floor((liveNowMs - new Date(active.loginAt).getTime()) / 1000))
+      : 0;
+    const usedSecs = completedSecs + activeElapsedSecs;
+    const remainingSecs = Math.max(0, allottedSecs - usedSecs);
+
+    const fmtHMS = (secs: number) => {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = secs % 60;
+      return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+    };
+    const fmtHM = (secs: number) => {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      return `${h}h ${String(m).padStart(2, "0")}m`;
+    };
+
+    return {
+      active,
+      activeElapsedFormatted: fmtHMS(activeElapsedSecs),
+      allottedFormatted: fmtHM(allottedSecs),
+      usedFormatted: fmtHM(usedSecs),
+      remainingFormatted: fmtHMS(remainingSecs),
+      hasAllotted: allottedSecs > 0,
+    };
+  }, [sessionSummary, allocatedHours, liveNowMs]);
+
   return (
     <div className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
       {justPaidBanner && (
@@ -452,8 +592,6 @@ export default function DashboardPage() {
           </span>
         </div>
       )}
-      {/* Honest Configuration Notice Banner */}
-      <ConfigurationBanner />
 
       {/* Member Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between pb-8 border-b border-ivory-300 gap-6">
@@ -521,14 +659,90 @@ export default function DashboardPage() {
 
         <div className="space-y-1 border-t md:border-t-0 md:border-l border-forest-200/80 pt-4 md:pt-0 md:pl-6">
           <span className="text-[10px] uppercase font-mono tracking-widest text-charcoal-500">
-            Flexi Study Hours
+            Flexi Study Hours &amp; Slot Timing
           </span>
           <div className="font-serif text-2xl text-charcoal-900">
-            {allocatedHours} Hours
+            {liveSessionMetrics.hasAllotted ? liveSessionMetrics.remainingFormatted : `${allocatedHours} Hours`}
           </div>
           <p className="text-xs text-charcoal-600 font-sans">
-            High-speed Wi-Fi & AC library access
+            {approvedReservation
+              ? `${approvedReservation.hours || 2} hrs/day • ${activeWindowStatus?.windowLabel || approvedReservation.dailySlot || approvedReservation.startDate}`
+              : "Remaining study time across confirmed hourly/daily passes"}
           </p>
+        </div>
+      </div>
+
+      {/* Documented Login/Logout Live Study Session Timer Bar */}
+      <div className="p-5 sm:p-6 bg-white border border-ivory-300 rounded-xl shadow-editorial flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-1">
+          <div>
+            <span className="text-[10px] font-mono uppercase text-charcoal-500 block">Login / Start Time</span>
+            <div className="font-mono text-xs sm:text-sm font-bold text-charcoal-900 mt-0.5">
+              {liveSessionMetrics.active
+                ? new Date(liveSessionMetrics.active.loginAt).toLocaleString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true,
+                  })
+                : sessionSummary?.sessions?.[0]?.logoutAt
+                  ? `Last End: ${new Date(sessionSummary.sessions[0].logoutAt).toLocaleTimeString("en-IN", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: true,
+                    })}`
+                  : "Not Started"}
+            </div>
+          </div>
+          <div>
+            <span className="text-[10px] font-mono uppercase text-charcoal-500 block">Live Session Elapsed</span>
+            <div className="font-mono text-xs sm:text-sm font-bold text-emerald-800 mt-0.5 flex items-center gap-1.5">
+              {liveSessionMetrics.active && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />}
+              <span>{liveSessionMetrics.active ? liveSessionMetrics.activeElapsedFormatted : "Paused / Signed Out"}</span>
+            </div>
+          </div>
+          <div>
+            <span className="text-[10px] font-mono uppercase text-charcoal-500 block">Total Allotted / Used</span>
+            <div className="font-mono text-xs sm:text-sm font-bold text-charcoal-900 mt-0.5">
+              {liveSessionMetrics.allottedFormatted} / {liveSessionMetrics.usedFormatted}
+            </div>
+          </div>
+          <div>
+            <span className="text-[10px] font-mono uppercase text-charcoal-500 block">Remaining Study Balance</span>
+            <div className="font-mono text-xs sm:text-sm font-extrabold text-forest-900 mt-0.5">
+              {liveSessionMetrics.remainingFormatted}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {liveSessionMetrics.active ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              isLoading={sessionActionLoading}
+              onClick={() => handleToggleStudySession("end")}
+              className="border-amber-400 text-amber-900 hover:bg-amber-50 font-mono text-xs flex items-center gap-1.5"
+            >
+              <Square className="w-3.5 h-3.5" />
+              <span>End Session (Clock Out)</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              isLoading={sessionActionLoading}
+              onClick={() => handleToggleStudySession("start")}
+              className="bg-emerald-700 hover:bg-emerald-600 text-white font-mono text-xs flex items-center gap-1.5"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>Start Study Timer</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -567,7 +781,7 @@ export default function DashboardPage() {
           }`}
         >
           <Clock className="w-4 h-4" />
-          <span>Door Entry Logs ({attendanceLogs.length})</span>
+          <span>Session &amp; Door Logs ({(sessionSummary?.sessions?.length || 0) + attendanceLogs.length})</span>
         </button>
 
         <button
@@ -657,19 +871,35 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      {/* Dates & Pricing */}
-                      <div className="grid grid-cols-2 gap-2 p-3 bg-ivory-100 border border-ivory-200 text-xs font-sans">
+                      {/* Dates, Daily & Hourly Slot Details */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-ivory-100 border border-ivory-200 text-xs font-sans">
                         <div>
                           <span className="text-charcoal-500 block text-[10px] uppercase font-mono">
-                            Check-In
+                            Check-In Date
                           </span>
                           <span className="font-semibold text-charcoal-900">{item.startDate}</span>
                         </div>
                         <div>
                           <span className="text-charcoal-500 block text-[10px] uppercase font-mono">
-                            Check-Out
+                            Check-Out Date
                           </span>
                           <span className="font-semibold text-charcoal-900">{item.endDate}</span>
+                        </div>
+                        <div>
+                          <span className="text-charcoal-500 block text-[10px] uppercase font-mono">
+                            Plan Type
+                          </span>
+                          <span className="font-semibold text-forest-900">
+                            {item.startDate === item.endDate ? "Hourly Visit" : "Daily Subscription"} ({item.hours || 2} hrs/day)
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-charcoal-500 block text-[10px] uppercase font-mono">
+                            Daily Time Slot
+                          </span>
+                          <span className="font-semibold text-charcoal-900">
+                            {item.dailySlot || `${item.hours || 2} Hours Daily`}
+                          </span>
                         </div>
                       </div>
 
@@ -935,6 +1165,78 @@ export default function DashboardPage() {
             <div className="text-left md:text-right font-mono text-[11px] text-slate-400">
               Time-Slot QR Validation: <span className="text-emerald-400 font-bold">Active</span>
             </div>
+          </div>
+
+          <div className="border border-ivory-300 bg-white rounded-xl divide-y divide-ivory-200 shadow-editorial overflow-hidden">
+            <div className="p-4 bg-forest-50 border-b border-ivory-200 flex items-center justify-between">
+              <span className="font-serif text-base font-bold text-charcoal-900">
+                Documented Login / Logout Study Sessions ({sessionSummary?.sessions?.length || 0})
+              </span>
+              <span className="text-[11px] font-mono text-forest-900 font-bold">
+                Remaining: {liveSessionMetrics.remainingFormatted}
+              </span>
+            </div>
+            <div className="p-3 bg-ivory-100 font-mono text-[10px] uppercase tracking-wider text-charcoal-600 grid grid-cols-12 gap-2 font-semibold">
+              <div className="col-span-4">Login Start Time</div>
+              <div className="col-span-4">Logout End Time</div>
+              <div className="col-span-2">Duration</div>
+              <div className="col-span-2 text-right">Status</div>
+            </div>
+            {!sessionSummary?.sessions || sessionSummary.sessions.length === 0 ? (
+              <div className="p-6 text-center text-xs font-mono text-charcoal-500">
+                No study sessions documented yet. Login automatically starts your session clock.
+              </div>
+            ) : (
+              sessionSummary.sessions.map((sess) => {
+                const secs =
+                  sess.status === "active"
+                    ? Math.max(0, Math.floor((liveNowMs - new Date(sess.loginAt).getTime()) / 1000))
+                    : sess.durationSeconds || sess.durationMinutes * 60;
+                const mins = Math.floor(secs / 60);
+                const remSecs = secs % 60;
+                return (
+                  <div
+                    key={sess.id}
+                    className="p-3.5 grid grid-cols-12 gap-2 items-center text-xs font-mono hover:bg-ivory-50"
+                  >
+                    <div className="col-span-4 text-charcoal-900">
+                      {new Date(sess.loginAt).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
+                    </div>
+                    <div className="col-span-4 text-charcoal-700">
+                      {sess.logoutAt
+                        ? new Date(sess.logoutAt).toLocaleString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: true,
+                          })
+                        : "Active Session Now"}
+                    </div>
+                    <div className="col-span-2 font-bold text-forest-900">
+                      {mins}m {String(remSecs).padStart(2, "0")}s
+                    </div>
+                    <div className="col-span-2 text-right">
+                      <span
+                        className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded ${
+                          sess.status === "active"
+                            ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
+                            : "bg-slate-100 text-slate-800 border border-slate-200"
+                        }`}
+                      >
+                        {sess.status === "active" ? "In Session" : "Completed"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
 
           <div className="border border-ivory-300 bg-ivory-50 divide-y divide-ivory-200 shadow-editorial overflow-hidden">

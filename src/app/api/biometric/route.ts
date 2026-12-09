@@ -20,59 +20,22 @@ export interface ZkPunchRecord {
   matchedScore: number;
 }
 
-// In-Memory operational store synced with Supabase
+// Live operational eSSL device store (no fake demo entries)
 const lx50Config = {
-  deviceId: "DEV-WIFI-KEYPAD-01",
-  model: "Smart Wi-Fi Digital Touch Keypad + Interior Exit Button",
-  firmwareVersion: "Ver 2.4 (Cloud Wi-Fi Bridge)",
-  connectionType: "Wi-Fi Cloud REST API (Tuya/TTLock)",
+  deviceId: "SDE7261100184",
+  model: "FitFaat / eSSL Smart QR & Biometric Door Controller",
+  firmwareVersion: "Ver 3.0 (Cloud ADMS + Web API)",
+  connectionType: "FitFaat Partner Web API (SDE7261100184)",
   status: "connected" as "connected" | "disconnected",
   lastSyncAt: new Date().toISOString(),
   totalUserCapacity: 1000,
   totalLogCapacity: 100000,
-  enrolledFingerprints: 4,
-  storedLogsCount: 142,
+  enrolledFingerprints: 0,
+  storedLogsCount: 0,
 };
 
-let deviceUsers: ZkDeviceUser[] = [
-  { pin: 1, name: "Arjun Kulkarni", fingerIndex: 0, enrolled: true, websiteUserId: "usr_arjun_01", status: "synced" },
-  { pin: 2, name: "Priya Sharma", fingerIndex: 0, enrolled: true, websiteUserId: "usr_priya_02", status: "synced" },
-  { pin: 3, name: "Rohit Deshmukh", fingerIndex: 0, enrolled: true, websiteUserId: "usr_rohit_03", status: "synced" },
-  { pin: 4, name: "Device Direct User #4", fingerIndex: 0, enrolled: true, websiteUserId: null, status: "pending_approval" },
-];
-
-let attendanceLogs: ZkPunchRecord[] = [
-  {
-    id: "punch-1",
-    pin: 1,
-    userName: "Arjun Kulkarni",
-    seatId: "seat-N01",
-    type: "check_in",
-    timestamp: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-    terminal: "ZKTeco LX50 USB",
-    matchedScore: 99.2,
-  },
-  {
-    id: "punch-2",
-    pin: 2,
-    userName: "Priya Sharma",
-    seatId: "seat-A02",
-    type: "check_in",
-    timestamp: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-    terminal: "ZKTeco LX50 USB",
-    matchedScore: 98.7,
-  },
-  {
-    id: "punch-3",
-    pin: 3,
-    userName: "Rohit Deshmukh",
-    seatId: "seat-S01",
-    type: "check_in",
-    timestamp: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-    terminal: "ZKTeco LX50 USB",
-    matchedScore: 99.4,
-  },
-];
+let deviceUsers: ZkDeviceUser[] = [];
+let attendanceLogs: ZkPunchRecord[] = [];
 
 // GET: Return complete LX50 device state, users, and logs
 export async function GET() {

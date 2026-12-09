@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { findPassOrUserByCode } from "@/lib/hybridDb";
 import { signJwtToken, setAuthCookie } from "@/lib/auth";
+import { startStudySession } from "@/lib/sessions/studySessionService";
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,6 +47,13 @@ export async function POST(req: NextRequest) {
       name: result.name,
       role: "student",
     });
+
+    await startStudySession({
+      userEmail: result.email,
+      userName: result.name || "Scholar",
+      seatLabel: result.deskNumber || "",
+      source: "portal_login",
+    }).catch((err) => console.warn("[Code Login Session Start] warning:", err));
 
     const res = NextResponse.json({
       success: true,

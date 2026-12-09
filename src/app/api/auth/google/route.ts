@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findUserByEmail, createUser } from "@/lib/hybridDb";
 import { signJwtToken, setAuthCookie } from "@/lib/auth";
 import { sendWelcomeAccessEmail } from "@/lib/mailer";
+import { startStudySession } from "@/lib/sessions/studySessionService";
 
 export async function POST(req: NextRequest) {
   try {
@@ -85,6 +86,14 @@ export async function POST(req: NextRequest) {
     // Door PIN is strictly visible ONLY after payment is completed & verified
     const hasPaidBooking = Boolean(user.allottedHours && user.allottedHours > 0);
     const activeDoorPin = hasPaidBooking ? user.biometricPin : null;
+
+    // Document student login start timestamp for live session & remaining-hours tracking
+    await startStudySession({
+      userEmail: cleanEmail,
+      userName: user.name || name || "Scholar",
+      seatLabel: user.deskNumber || "",
+      source: "portal_login",
+    }).catch((err) => console.warn("[Google Login Session Start] warning:", err));
 
     const res = NextResponse.json({
       success: true,

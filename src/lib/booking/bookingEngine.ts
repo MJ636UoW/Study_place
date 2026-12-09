@@ -142,69 +142,10 @@ interface EngineRefund {
   status: "requested" | "processing" | "succeeded" | "failed" | "approved" | "completed";
 }
 
-// Seeded state for simulation
-const memoryAllocations: EngineAllocation[] = [
-  {
-    id: "alloc-seed-1",
-    bookingRequestId: "req-seed-1",
-    seatId: "seat-N01",
-    userId: "user-resident-1",
-    startDate: "2026-10-25",
-    endDate: "2026-11-05",
-    status: "active",
-    passCode: "PASS-2610-A91B42",
-    holdExpiresAt: null,
-  },
-  {
-    id: "alloc-seed-2",
-    bookingRequestId: "req-seed-2",
-    seatId: "seat-N03",
-    userId: "user-resident-2",
-    startDate: "2026-10-25",
-    endDate: "2026-11-24",
-    status: "payment_hold",
-    passCode: "PASS-2610-E73F10",
-    holdExpiresAt: Date.now() + 15 * 60 * 1000, // 15 min from now
-  },
-];
-
-const memoryRequests: EngineRequest[] = [
-  {
-    id: "req-seed-1",
-    requestNumber: "REQ-2026-001",
-    userId: "user-resident-1",
-    seatId: "seat-N01",
-    planId: "tier-resident",
-    startDate: "2026-10-25",
-    endDate: "2026-11-05",
-    status: "approved",
-    totalPricePaise: 249900,
-    priceSnapshot: { base_price_paise: 249900, currency: "INR", plan_slug: "resident" },
-    planTermsSnapshot: "Elite Study Zone Standard Terms",
-  },
-  {
-    id: "req-seed-2",
-    requestNumber: "REQ-2026-002",
-    userId: "user-resident-2",
-    seatId: "seat-N03",
-    planId: "tier-resident",
-    startDate: "2026-10-25",
-    endDate: "2026-11-24",
-    status: "under_review",
-    totalPricePaise: 249900,
-    priceSnapshot: { base_price_paise: 249900, currency: "INR", plan_slug: "resident" },
-    planTermsSnapshot: "Elite Study Zone Standard Terms",
-  },
-];
-const memoryMaintenance: EngineMaintenanceBlock[] = [
-  {
-    id: "maint-1",
-    seatId: "seat-A02",
-    startDate: "2026-10-25",
-    endDate: "2026-10-31",
-    reason: "Acoustic baffle realignment and joinery conditioning",
-  },
-];
+// Live transactional engine stores (empty on boot; hydrated from MongoDB)
+const memoryAllocations: EngineAllocation[] = [];
+const memoryRequests: EngineRequest[] = [];
+const memoryMaintenance: EngineMaintenanceBlock[] = [];
 const memoryRefunds: EngineRefund[] = [];
 
 /**

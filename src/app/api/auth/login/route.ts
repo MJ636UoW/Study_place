@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUserCredentials } from "@/lib/hybridDb";
 import { signJwtToken, setAuthCookie } from "@/lib/auth";
+import { startStudySession } from "@/lib/sessions/studySessionService";
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,6 +36,14 @@ export async function POST(req: NextRequest) {
 
     const hasPaidPlan = Boolean(user.allottedHours && user.allottedHours > 0);
     const activePin = hasPaidPlan ? user.biometricPin : null;
+
+    // Document student login start timestamp for live session & remaining-hours tracking
+    await startStudySession({
+      userEmail: resolvedEmail,
+      userName: user.name || "Scholar",
+      seatLabel: user.deskNumber || "",
+      source: "portal_login",
+    }).catch((err) => console.warn("[Login Session Start] warning:", err));
 
     const res = NextResponse.json({
       success: true,

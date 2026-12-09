@@ -93,18 +93,7 @@ export interface AdminAllocationAttendance {
 }
 
 // In-memory operational stores for admin state
-const auditLogStore: AuditEvent[] = [
-  {
-    id: "audit-init-1",
-    actorId: "staff_head_curator_1",
-    staffName: "Claire DeWitt (Head Curator)",
-    action: "SYSTEM_INITIALIZED",
-    resourceType: "account",
-    resourceId: "system",
-    details: { message: "Curatorial ledger operational and acoustic sensors linked." },
-    timestamp: "2026-10-25T06:00:00.000Z",
-  },
-];
+const auditLogStore: AuditEvent[] = [];
 
 const restrictionStore: AccountRestriction[] = [];
 const cashPaymentStore: CashPaymentRecord[] = [];
@@ -114,30 +103,7 @@ const attendanceStore = new Map<string, AdminAllocationAttendance>();
 const dynamicPlansStore: PlanTier[] = JSON.parse(JSON.stringify(plansFixture));
 let dynamicPricingMatrixStore: PlanPricingRow[] = JSON.parse(JSON.stringify(DEFAULT_PRICING_MATRIX));
 
-const enquiriesStore: EnquiryItem[] = [
-  {
-    id: "enq-101",
-    fullName: "Arthur Pendelton",
-    email: "a.pendelton@cambridge-arts.uk",
-    phone: "+44 20 7946 0912",
-    topic: "Monograph Residency & Archival Drawers",
-    message: "Inquiring about booking 6 consecutive weeks at Desk 04 with flat-file archival drawer access starting November 10th. Need 24/7 keycard.",
-    status: "new",
-    createdAt: "2026-10-25T05:30:00.000Z",
-  },
-  {
-    id: "enq-102",
-    fullName: "Dr. Maya Sen",
-    email: "m.sen@harvard-fellowship.edu",
-    topic: "Acoustic Quietude Verification",
-    message: "Does the North Gallery maintain the sub-38 dBA threshold during afternoon arrival hours? Working on dense archival transcription.",
-    status: "responded",
-    curatorResponse: "Yes, Dr. Sen. North Gallery is strictly conversation-free with physical acoustic baffles certified under 38 dBA throughout all open hours.",
-    respondedBy: "staff_head_curator_1",
-    respondedAt: "2026-10-25T06:15:00.000Z",
-    createdAt: "2026-10-25T04:45:00.000Z",
-  },
-];
+const enquiriesStore: EnquiryItem[] = [];
 
 const reviewsStore: ModeratedReview[] = reviewsFixture.map((r, i) => ({
   ...r,
@@ -196,8 +162,10 @@ export class AdminService {
 
     const cashCollectionsPaise = cashPaymentStore.reduce((sum, c) => sum + c.amountPaise, 0);
 
-    // Sum captured digital allocations
-    const digitalPaise = 3154000 * 3; // seeded active memberships + test runs
+    // Sum actual captured digital allocations
+    const digitalPaise = BookingEngine.getAllRequests()
+      .filter((r) => r.status === "approved")
+      .reduce((sum, r) => sum + Number(r.totalPricePaise || 0), 0);
 
     const netCollectionsPaise = digitalPaise + cashCollectionsPaise - refundsPaise;
 

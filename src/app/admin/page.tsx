@@ -33,12 +33,12 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
-import { ConfigurationBanner } from "@/components/ui/ConfigurationBanner";
 import { AdminService, AuditEvent, EnquiryItem, ModeratedReview } from "@/lib/admin/adminService";
 import { bookingsFixture } from "@/fixtures";
 import { DEFAULT_PRICING_MATRIX, type PlanPricingRow, SHIFTS } from "@/lib/pricingMatrix";
 import { LayoutAndPhotoManager } from "@/components/admin/LayoutAndPhotoManager";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
+import { getIstDateAndHour } from "@/lib/dateUtils";
 
 export default function AdminPage() {
   // Operational Navigation
@@ -58,18 +58,13 @@ export default function AdminPage() {
   const [unlinkedPinToLink, setUnlinkedPinToLink] = useState(482910);
   const [targetStudentForLink, setTargetStudentForLink] = useState("");
   
-  // Door Keypad PIN Registry State (Strictly Valid for Student's Booked Slot)
+  // Door Keypad PIN Registry State (Live from Server)
   const [keypadUsers, setKeypadUsers] = useState<Array<{
     pin: number;
     name: string;
     slotWindow: string;
     status: "active_synced" | "scheduled";
-  }>>([
-    { pin: 839201, name: "Arjun Kulkarni", slotWindow: "07:00 — 11:00 (Today)", status: "active_synced" },
-    { pin: 492014, name: "Priya Sharma", slotWindow: "08:00 — 12:00 (Today)", status: "active_synced" },
-    { pin: 729104, name: "Rohit Deshmukh", slotWindow: "09:00 — 13:00 (Today)", status: "active_synced" },
-    { pin: 482910, name: "Device Direct Entry PIN", slotWindow: "14:00 — 18:00 (Upcoming)", status: "scheduled" },
-  ]);
+  }>>([]);
 
   const [doorAccessLogs, setDoorAccessLogs] = useState<Array<{
     id: string;
@@ -79,52 +74,48 @@ export default function AdminPage() {
     timestamp: string;
     method: string;
     terminal: string;
-  }>>([
-    {
-      id: "log-1",
-      userName: "Arjun Kulkarni",
-      seatId: "seat-N01",
-      action: "Door Unlocked (Entry)",
-      timestamp: "Today, 07:45 AM",
-      method: "Door Keypad PIN (839201)",
-      terminal: "Exterior Keypad",
-    },
-    {
-      id: "log-exit-1",
-      userName: "Arjun Kulkarni",
-      seatId: "seat-N01",
-      action: "Door Unlocked (Exit)",
-      timestamp: "Today, 08:05 AM",
-      method: "Push-to-Exit Button",
-      terminal: "Interior Wall Button",
-    },
-    {
-      id: "log-2",
-      userName: "Priya Sharma",
-      seatId: "seat-A02",
-      action: "Door Unlocked (Entry)",
-      timestamp: "Today, 08:12 AM",
-      method: "Door Keypad PIN (492014)",
-      terminal: "Exterior Keypad",
-    },
-    {
-      id: "log-3",
-      userName: "Rohit Deshmukh",
-      seatId: "seat-S01",
-      action: "Door Unlocked (Entry)",
-      timestamp: "Today, 09:01 AM",
-      method: "Door Keypad PIN (729104)",
-      terminal: "Exterior Keypad",
-    },
-  ]);
+  }>>([]);
 
-  // Live state from AdminService & BookingEngine
+  // Live state from AdminService & Server
+  const todayIst = getIstDateAndHour().todayStr;
   const [financial, setFinancial] = useState(AdminService.getFinancialBreakdown());
   const [pendingRequests, setPendingRequests] = useState(AdminService.getPendingRequests());
   const [expiringHolds, setExpiringHolds] = useState(AdminService.getExpiringHolds());
-  const [selectedDate, setSelectedDate] = useState("2026-10-25");
-  const [reservedSeats, setReservedSeats] = useState(AdminService.getReservedSeatsForDate("2026-10-25"));
-  const [upcomingEndings, setUpcomingEndings] = useState(AdminService.getUpcomingEndings(7, "2026-10-25"));
+  const [confirmedBookings, setConfirmedBookings] = useState<Array<{
+    bookingRef: string;
+    userName: string;
+    userEmail: string;
+    userPhone: string;
+    seatId: string;
+    seatLabel: string;
+    lockerLabel: string;
+    tierName: string;
+    hours: number;
+    dailySlot: string;
+    startDate: string;
+    endDate: string;
+    amountPaise: number;
+    doorPin: string;
+    qrPassToken: string;
+    fitfaatCodeEssl: string;
+    fitfaatQrUrl: string;
+  }>>([]);
+  const [studySessions, setStudySessions] = useState<Array<{
+    id: string;
+    userEmail: string;
+    userName: string;
+    bookingRef: string;
+    seatLabel: string;
+    loginAt: string;
+    logoutAt: string | null;
+    durationMinutes: number;
+    durationSeconds: number;
+    status: "active" | "completed";
+    source: string;
+  }>>([]);
+  const [selectedDate, setSelectedDate] = useState(todayIst);
+  const [reservedSeats, setReservedSeats] = useState(AdminService.getReservedSeatsForDate(todayIst));
+  const [upcomingEndings, setUpcomingEndings] = useState(AdminService.getUpcomingEndings(7, todayIst));
   const [exceptions, setExceptions] = useState(AdminService.getPaymentExceptions());
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>(AdminService.getEnquiries());
   const [reviews, setReviews] = useState<ModeratedReview[]>(AdminService.getReviews());
@@ -145,10 +136,10 @@ export default function AdminPage() {
   const [enquiryReplyText, setEnquiryReplyText] = useState("");
 
   // Operation Forms
-  const [walkInSeat, setWalkInSeat] = useState("seat-N01");
+  const [walkInSeat, setWalkInSeat] = useState("seat-01");
   const [walkInGuest, setWalkInGuest] = useState("");
-  const [walkInStart, setWalkInStart] = useState("2026-10-26");
-  const [walkInEnd, setWalkInEnd] = useState("2026-11-02");
+  const [walkInStart, setWalkInStart] = useState(todayIst);
+  const [walkInEnd, setWalkInEnd] = useState(todayIst);
 
   const [cashReqId, setCashReqId] = useState("");
   const [cashRef, setCashRef] = useState("CASH-2026-");
@@ -207,9 +198,9 @@ export default function AdminPage() {
     refreshAllState();
   };
 
-  const [maintSeat, setMaintSeat] = useState("seat-A02");
-  const [maintStart, setMaintStart] = useState("2026-11-01");
-  const [maintEnd, setMaintEnd] = useState("2026-11-07");
+  const [maintSeat, setMaintSeat] = useState("seat-02");
+  const [maintStart, setMaintStart] = useState(todayIst);
+  const [maintEnd, setMaintEnd] = useState(todayIst);
   const [maintReason, setMaintReason] = useState("Timber conditioning and acoustic panel realigning");
 
   const [memberSearchQuery, setMemberSearchQuery] = useState("");
@@ -482,7 +473,9 @@ export default function AdminPage() {
       if (data?.success) {
         if (Array.isArray(data.pendingRequests)) setPendingRequests(data.pendingRequests);
         if (Array.isArray(data.expiringHolds)) setExpiringHolds(data.expiringHolds);
-        if (Array.isArray(data.exceptions)) setExceptions(data.exceptions);
+        if (data.exceptions) setExceptions(data.exceptions);
+        if (Array.isArray(data.confirmedBookings)) setConfirmedBookings(data.confirmedBookings);
+        if (Array.isArray(data.studySessions)) setStudySessions(data.studySessions);
       }
     } catch {
       // Fallback to local state if network request fails
@@ -707,7 +700,6 @@ export default function AdminPage() {
 
   return (
     <div className="w-full py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10 font-sans">
-      <ConfigurationBanner />
 
       {/* Status Toast Alert */}
       {statusMessage && (
@@ -835,7 +827,7 @@ export default function AdminPage() {
         {[
           { id: "pending", label: "Pending Intake", count: pendingRequests.length },
           { id: "holds", label: "Expiring Holds", count: expiringHolds.length },
-          { id: "attendance", label: "Seat & Attendance", count: reservedSeats.length },
+          { id: "attendance", label: "Bookings, Slots & Sessions", count: confirmedBookings.length + studySessions.length },
           { id: "keypad", label: "QR Door Security", count: qrDoorLogs.length },
           { id: "endings", label: "Upcoming Expirations", count: upcomingEndings.length },
           { id: "exceptions", label: "Payment Exceptions", count: exceptions.totalExceptionsCount },
@@ -1331,105 +1323,178 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* QUEUE 3: SEAT CALENDAR & ATTENDANCE */}
+      {/* QUEUE 3: CONFIRMED BOOKINGS, HOURLY/DAILY SLOTS & LOGIN/LOGOUT SESSIONS */}
       {activeQueue === "attendance" && (
-        <div className="p-6 border border-ivory-300 bg-ivory-50 shadow-editorial space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-ivory-200 gap-4">
-            <div>
-              <h2 className="font-serif text-2xl text-charcoal-900">Seat Calendar & Daily Attendance</h2>
-              <p className="text-xs text-charcoal-600">
-                Distinguishes contractual workstation reservations from physical scholar check-ins.
-              </p>
+        <div className="space-y-6">
+          <div className="p-6 border border-ivory-300 bg-ivory-50 shadow-editorial space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-ivory-200 gap-4">
+              <div>
+                <h2 className="font-serif text-2xl text-charcoal-900">
+                  Live Confirmed Bookings (Hourly &amp; Daily Slots + FitFaat QR)
+                </h2>
+                <p className="text-xs text-charcoal-600">
+                  Real confirmed bookings synced from MongoDB &amp; active server engine with exact daily slot timings and FitFaat eSSL codes.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchServerRequests}
+                className="font-mono text-xs"
+              >
+                Refresh Live Telemetry
+              </Button>
             </div>
 
-            <div className="flex items-center gap-2 font-mono text-xs">
-              <label htmlFor="calendar-date" className="text-charcoal-700 font-bold flex items-center gap-1">
-                <Calendar className="w-4 h-4 text-forest-800" />
-                <span>Date:</span>
-              </label>
-              <input
-                id="calendar-date"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-3 py-1.5 border border-ivory-300 bg-ivory-100 text-charcoal-900 font-mono text-xs"
-              />
-            </div>
+            {confirmedBookings.length === 0 ? (
+              <div className="p-6 text-center text-charcoal-500 font-mono text-xs">
+                No confirmed reservations recorded yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-ivory-200/60 font-mono text-[10px] uppercase tracking-wider text-charcoal-700 border-b border-ivory-300">
+                    <tr>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Seat &amp; Locker</th>
+                      <th className="p-3">Plan &amp; Daily Timing</th>
+                      <th className="p-3">Dates</th>
+                      <th className="p-3">Door QR / FitFaat eSSL</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ivory-200 font-mono text-xs text-charcoal-800">
+                    {confirmedBookings.map((b) => (
+                      <tr key={b.bookingRef} className="hover:bg-ivory-100/50">
+                        <td className="p-3 font-sans">
+                          <div className="font-bold text-charcoal-950">{b.userName}</div>
+                          <div className="text-[11px] text-charcoal-600">{b.userEmail}</div>
+                          <div className="text-[11px] text-forest-800">{b.userPhone || "No phone"}</div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold">{b.seatLabel}</div>
+                          <div className="text-[11px] text-charcoal-500">Locker: {b.lockerLabel}</div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-forest-900">{b.tierName}</div>
+                          <div className="text-[11px] text-charcoal-700">
+                            {b.dailySlot || `${b.hours} hrs/day`}
+                          </div>
+                        </td>
+                        <td className="p-3 text-[11px] text-charcoal-700">
+                          {b.startDate} → {b.endDate}
+                        </td>
+                        <td className="p-3 text-[11px]">
+                          {b.fitfaatCodeEssl ? (
+                            <div className="space-y-1">
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold inline-block">
+                                {b.fitfaatCodeEssl}
+                              </span>
+                              {b.fitfaatQrUrl && (
+                                <a
+                                  href={b.fitfaatQrUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block text-forest-800 underline font-sans"
+                                >
+                                  View Official FitFaat QR →
+                                </a>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-charcoal-600 break-all">{b.qrPassToken || b.doorPin || b.bookingRef}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
-          {reservedSeats.length === 0 ? (
-            <div className="p-8 text-center text-charcoal-500 font-mono text-xs">
-              No active reservations or walk-ins recorded for {selectedDate}.
+          <div className="p-6 border border-ivory-300 bg-white shadow-editorial space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-ivory-200 gap-4">
+              <div>
+                <h2 className="font-serif text-2xl text-charcoal-900">
+                  Documented Student Study Sessions (Login Start → Logout End)
+                </h2>
+                <p className="text-xs text-charcoal-600">
+                  Automatically logs when each student signs in, when they sign out / clock out, and exact duration deducted from their allotted hours.
+                </p>
+              </div>
+              <span className="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-900 font-mono text-xs font-bold rounded">
+                Active Now: {studySessions.filter((s) => s.status === "active").length}
+              </span>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-sans">
-                <thead className="bg-ivory-200/60 font-mono text-[10px] uppercase tracking-wider text-charcoal-700 border-b border-ivory-300">
-                  <tr>
-                    <th className="p-3">Workstation</th>
-                    <th className="p-3">Guest Fellow</th>
-                    <th className="p-3">Tenure Range</th>
-                    <th className="p-3">Reservation State</th>
-                    <th className="p-3">Physical Attendance</th>
-                    <th className="p-3 text-right">Concierge Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-ivory-200 font-mono text-xs text-charcoal-800">
-                  {reservedSeats.map((seat) => (
-                    <tr key={seat.id} className="hover:bg-ivory-100/50">
-                      <td className="p-3 font-bold text-charcoal-950">{seat.seatId}</td>
-                      <td className="p-3 text-charcoal-700 font-sans">{seat.userId}</td>
-                      <td className="p-3 text-charcoal-600 text-[11px]">{seat.startDate} → {seat.endDate}</td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 bg-forest-100 text-forest-900 text-[10px] uppercase font-bold">
-                          {seat.status}
-                        </span>
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={`px-2 py-0.5 text-[10px] uppercase font-bold ${
-                            seat.attendanceStatus === "attending"
-                              ? "bg-emerald-200 text-emerald-950 font-black"
-                              : seat.attendanceStatus === "completed"
-                              ? "bg-charcoal-200 text-charcoal-900"
-                              : "bg-amber-100 text-amber-900"
-                          }`}
-                        >
-                          {seat.attendanceStatus === "attending"
-                            ? "In Studio (Checked In)"
-                            : seat.attendanceStatus === "completed"
-                            ? "Checked Out"
-                            : "Reserved (Expected)"}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {seat.attendanceStatus !== "attending" && seat.attendanceStatus !== "completed" && (
-                            <button
-                              type="button"
-                              onClick={() => handleAttendance(seat.id, "attending")}
-                              className="px-2.5 py-1 bg-forest-900 text-ivory-50 text-[10px] uppercase hover:bg-forest-800 min-h-[38px]"
-                            >
-                              Check In
-                            </button>
-                          )}
-                          {seat.attendanceStatus === "attending" && (
-                            <button
-                              type="button"
-                              onClick={() => handleAttendance(seat.id, "completed")}
-                              className="px-2.5 py-1 border border-charcoal-400 text-charcoal-900 text-[10px] uppercase hover:bg-ivory-200 min-h-[38px]"
-                            >
-                              Check Out
-                            </button>
-                          )}
-                        </div>
-                      </td>
+
+            {studySessions.length === 0 ? (
+              <div className="p-6 text-center text-charcoal-500 font-mono text-xs">
+                No student login/logout study sessions recorded yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-ivory-100 font-mono text-[10px] uppercase tracking-wider text-charcoal-700 border-b border-ivory-300">
+                    <tr>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Login Start Time</th>
+                      <th className="p-3">Logout End Time</th>
+                      <th className="p-3">Duration Used</th>
+                      <th className="p-3 text-right">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-ivory-200 font-mono text-xs text-charcoal-800">
+                    {studySessions.map((sess) => {
+                      const mins = Math.floor((sess.durationSeconds || sess.durationMinutes * 60) / 60);
+                      const secs = (sess.durationSeconds || 0) % 60;
+                      return (
+                        <tr key={sess.id} className="hover:bg-ivory-50">
+                          <td className="p-3 font-sans">
+                            <div className="font-bold text-charcoal-950">{sess.userName}</div>
+                            <div className="text-[11px] text-charcoal-500">{sess.userEmail}</div>
+                          </td>
+                          <td className="p-3 text-[11px]">
+                            {new Date(sess.loginAt).toLocaleString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            })}
+                          </td>
+                          <td className="p-3 text-[11px]">
+                            {sess.logoutAt
+                              ? new Date(sess.logoutAt).toLocaleString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  hour12: true,
+                                })
+                              : "Currently Logged In"}
+                          </td>
+                          <td className="p-3 font-bold text-forest-900">
+                            {mins}m {String(secs).padStart(2, "0")}s
+                          </td>
+                          <td className="p-3 text-right">
+                            <span
+                              className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded ${
+                                sess.status === "active"
+                                  ? "bg-emerald-100 text-emerald-900"
+                                  : "bg-slate-100 text-slate-800"
+                              }`}
+                            >
+                              {sess.status === "active" ? "In Session" : "Logged Out"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
