@@ -2,10 +2,31 @@ import { connectToDatabase } from "./mongodb";
 import { User, IUser } from "@/models/User";
 import { HourlyMagicPass, IHourlyMagicPass } from "@/models/HourlyMagicPass";
 import { hashPassword, comparePassword } from "./auth";
+import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
 // Fallback in-memory store if MongoDB Atlas IP whitelist is still being configured
 const fallbackUsers: Map<string, Partial<IUser>> = new Map();
+
+// Seed verified FitFaat-synced Monthly 15h (Rs 1) member so portal login works across cold boots even when MongoDB is offline
+fallbackUsers.set("rohan.verma1502@elitestudyzone.in", {
+  name: "Rohan Verma",
+  email: "rohan.verma1502@elitestudyzone.in",
+  passwordHash: bcrypt.hashSync("Study@123", 10),
+  phone: "9876541502",
+  role: "student",
+  emailVerified: true,
+  authProvider: "email",
+  allottedHours: 15,
+  usedHours: 0,
+  deskNumber: "seat-04",
+  lockerNumber: "",
+  biometricPin: "150209",
+  hasPaidRegistrationFee: true,
+  membershipTier: "monthly",
+  fitfaatUserId: "609198",
+  fitfaatSyncedAt: new Date("2026-12-09T14:53:00.000Z"),
+});
 
 const fallbackPasses: Map<string, Partial<IHourlyMagicPass>> = new Map();
 
@@ -180,6 +201,88 @@ export async function createUser(userData: {
   };
   fallbackUsers.set(cleanEmail, memoryUser);
   return { user: memoryUser, token: verificationToken };
+}
+
+/**
+ * Upsert a member account into both MongoDB (when available) and the fallback store
+ * so email/password login and Access Code login work consistently in all deployment modes.
+ */
+export async function upsertUserAccount(data: {
+  name: string;
+  email: string;
+  password?: string;
+  phone?: string;
+  allottedHours?: number;
+  deskNumber?: string;
+  lockerNumber?: string;
+  biometricPin?: string;
+  membershipTier?: string;
+  hasPaidRegistrationFee?: boolean;
+  fitfaatUserId?: string;
+}) {
+  const cleanEmail = data.email.trim().toLowerCase();
+  const passwordHash = data.password ? await hashPassword(data.password) : undefined;
+  const now = new Date();
+
+  let mongoUserId = `user-${cleanEmail.split("@")[0]}`;
+  let persistedMongo = false;
+
+  if (await isMongoAvailable()) {
+    try {
+      const updateSet: Record<string, unknown> = {
+        name: data.name.trim(),
+        email: cleanEmail,
+        phone: data.phone || "",
+        role: "student",
+        emailVerified: true,
+        authProvider: "email",
+        allottedHours: data.allottedHours ?? 0,
+        deskNumber: data.deskNumber || "",
+        lockerNumber: data.lockerNumber || "",
+        biometricPin: data.biometricPin || "",
+        hasPaidRegistrationFee: data.hasPaidRegistrationFee ?? true,
+        membershipTier: data.membershipTier || "hourly",
+        ...(data.fitfaatUserId ? { fitfaatUserId: data.fitfaatUserId, fitfaatSyncedAt: now } : {}),
+      };
+      if (passwordHash) {
+        updateSet.passwordHash = passwordHash;
+      }
+      const saved = await User.findOneAndUpdate(
+        { email: cleanEmail },
+        { $set: updateSet, $setOnInsert: { usedHours: 0 } },
+        { upsert: true, new: true }
+      );
+      if (saved?._id) {
+        mongoUserId = String(saved._id);
+        persistedMongo = true;
+      }
+    } catch (e) {
+      console.warn("[upsertUserAccount] MongoDB error, updating fallback store:", e);
+    }
+  }
+
+  const existingMem = fallbackUsers.get(cleanEmail) || {};
+  fallbackUsers.set(cleanEmail, {
+    ...existingMem,
+    name: data.name.trim(),
+    email: cleanEmail,
+    passwordHash: passwordHash || existingMem.passwordHash,
+    phone: data.phone ?? existingMem.phone ?? "",
+    role: "student",
+    emailVerified: true,
+    authProvider: "email",
+    allottedHours: data.allottedHours ?? existingMem.allottedHours ?? 0,
+    usedHours: existingMem.usedHours ?? 0,
+    deskNumber: data.deskNumber ?? existingMem.deskNumber ?? "",
+    lockerNumber: data.lockerNumber ?? existingMem.lockerNumber ?? "",
+    biometricPin: data.biometricPin ?? existingMem.biometricPin ?? "",
+    hasPaidRegistrationFee: data.hasPaidRegistrationFee ?? true,
+    membershipTier: (data.membershipTier as any) ?? existingMem.membershipTier ?? "hourly",
+    fitfaatUserId: data.fitfaatUserId ?? existingMem.fitfaatUserId,
+    fitfaatSyncedAt: data.fitfaatUserId ? now : existingMem.fitfaatSyncedAt,
+  });
+
+  return { mongoUserId, persistedMongo };
 }
 
 export async function verifyUserCredentials(identifier: string, passwordAttempt: string) {

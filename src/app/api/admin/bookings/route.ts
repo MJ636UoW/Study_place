@@ -1,11 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { AdminService } from "@/lib/admin/adminService";
 import { BookingEngine } from "@/lib/booking/bookingEngine";
-import { hashPassword } from "@/lib/auth";
-import { isMongoAvailable } from "@/lib/hybridDb";
+import { isMongoAvailable, upsertUserAccount } from "@/lib/hybridDb";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 import { Booking } from "@/models/Booking";
-import { User } from "@/models/User";
 
 function isAuthorizedAdmin(request: NextRequest): boolean {
   if (AdminService.verifyAdminAuth(request.headers)) return true;
@@ -159,39 +157,23 @@ export async function POST(request: NextRequest) {
         endDate,
       });
 
-      let mongoUserId = `user-${cleanEmail.split("@")[0]}`;
-      let persistedMongo = false;
+      const { mongoUserId, persistedMongo: userMongoOk } = await upsertUserAccount({
+        name: String(userName).trim(),
+        email: cleanEmail,
+        password: password ? String(password) : undefined,
+        phone: String(userPhone || ""),
+        allottedHours: Number(hours),
+        deskNumber: seatId,
+        lockerNumber: lockerLabel || "",
+        biometricPin: String(doorPin),
+        hasPaidRegistrationFee: true,
+        membershipTier: String(tierName).toLowerCase().includes("month") ? "monthly" : "hourly",
+        fitfaatUserId: fitfaatUserId ? String(fitfaatUserId) : undefined,
+      });
+
+      let persistedMongo = userMongoOk;
 
       if (await isMongoAvailable()) {
-        const now = new Date();
-        const userUpdate: Record<string, unknown> = {
-          name: String(userName).trim(),
-          email: cleanEmail,
-          phone: String(userPhone || ""),
-          role: "student",
-          emailVerified: true,
-          authProvider: "email",
-          allottedHours: Number(hours),
-          deskNumber: seatId,
-          lockerNumber: lockerLabel || "",
-          biometricPin: String(doorPin),
-          hasPaidRegistrationFee: true,
-          membershipTier: String(tierName).toLowerCase().includes("month") ? "monthly" : "hourly",
-          ...(fitfaatUserId ? { fitfaatUserId: String(fitfaatUserId), fitfaatSyncedAt: now } : {}),
-        };
-        if (password) {
-          userUpdate.passwordHash = await hashPassword(String(password));
-        }
-
-        const savedUser = await User.findOneAndUpdate(
-          { email: cleanEmail },
-          { $set: userUpdate, $setOnInsert: { usedHours: 0 } },
-          { upsert: true, new: true }
-        );
-        if (savedUser?._id) {
-          mongoUserId = String(savedUser._id);
-        }
-
         await Booking.findOneAndUpdate(
           { bookingRef },
           {

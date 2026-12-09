@@ -17,6 +17,7 @@
  */
 
 import { doIntervalsOverlap } from "../dateUtils";
+import { generateCustomerQrToken } from "../qr/qrToken";
 import {
   type Seat,
   type SeatAvailability,
@@ -142,9 +143,48 @@ interface EngineRefund {
   status: "requested" | "processing" | "succeeded" | "failed" | "approved" | "completed";
 }
 
-// Live transactional engine stores (empty on boot; hydrated from MongoDB)
+// Live transactional engine stores (seeded with active verified FitFaat-synced passes; also hydrated from MongoDB)
 const memoryAllocations: EngineAllocation[] = [];
-const memoryRequests: EngineRequest[] = [];
+const memoryRequests: EngineRequest[] = [
+  {
+    id: "ESZ-M15-101",
+    requestNumber: "ESZ-M15-101",
+    userId: "rohan.verma1502@elitestudyzone.in",
+    seatId: "seat-04",
+    planId: "MONTH Plan (Monthly 15 hour)",
+    hours: 15,
+    startHour: 8,
+    dailySlot: "08:00 AM — 11:00 PM (15 hrs daily)",
+    lockerLabel: "None",
+    startDate: "2026-12-09",
+    endDate: "2027-01-08",
+    status: "approved",
+    totalPricePaise: 100,
+    priceSnapshot: {
+      base_price_paise: 100,
+      currency: "INR",
+      plan_slug: "MONTH Plan (Monthly 15 hour)",
+    },
+    planTermsSnapshot: "Elite Study Zone Standard Sanctuary Terms",
+    guestNotes: "Rohan Verma (9876541502)",
+    utrNumber: "FITFAAT15H01",
+    userPhone: "9876541502",
+    userName: "Rohan Verma",
+    userEmail: "rohan.verma1502@elitestudyzone.in",
+    seatLabel: "Workstation 4 (Seat no 4)",
+    doorPin: "150209",
+    fitfaatUserId: "609198",
+    fitfaatCodeEssl: "GU649432",
+    fitfaatQrUrl: "https://www.fitfaat.com/Upload/CodeESSLQRCode/QR_GU649432_v2.png",
+    qrPassToken: generateCustomerQrToken({
+      bookingRef: "ESZ-M15-101",
+      userEmail: "rohan.verma1502@elitestudyzone.in",
+      seatId: "seat-04",
+      startDate: "2026-12-09",
+      endDate: "2027-01-08",
+    }),
+  } as any,
+];
 const memoryMaintenance: EngineMaintenanceBlock[] = [];
 const memoryRefunds: EngineRefund[] = [];
 

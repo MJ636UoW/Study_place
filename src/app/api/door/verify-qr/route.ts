@@ -161,9 +161,11 @@ async function verifyCustomerPass(rawQr: string) {
     }
   }
 
-  if (!matchedBooking && bookingRef) {
-    const reqMatch = BookingEngine.getAllRequests().find(
-      (r) => r.requestNumber === bookingRef || r.id === bookingRef
+  if (!matchedBooking && (bookingRef || fitfaatCode)) {
+    const reqMatch = BookingEngine.getAllRequests().find((r: any) =>
+      bookingRef
+        ? r.requestNumber === bookingRef || r.id === bookingRef
+        : (r.fitfaatCodeEssl || "").toUpperCase() === fitfaatCode && r.status === "approved"
     ) as any;
     if (reqMatch) {
       matchedBooking = {
@@ -179,6 +181,7 @@ async function verifyCustomerPass(rawQr: string) {
         startHour: reqMatch.startHour,
         dailySlot: reqMatch.dailySlot,
         status: reqMatch.status === "approved" ? "confirmed" : reqMatch.status,
+        fitfaatUserId: reqMatch.fitfaatUserId,
       };
     }
   }
