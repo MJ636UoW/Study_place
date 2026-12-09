@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { SanctuaryTourShowcase } from "@/components/media/SanctuaryTourShowcase";
+import { HeroFeatureVideo } from "@/components/media/HeroFeatureVideo";
 import { SEATS_FIXTURE_18 } from "@/lib/bookingAdapter";
 
 export const metadata = {
@@ -114,27 +115,9 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right Hero Visual Bento: Entrance Preview + Flagship Workstation + Floor Blueprint */}
-          <div className="lg:col-span-5 grid grid-cols-12 gap-3.5 max-w-xl mx-auto w-full">
-            {/* Tall Entrance Photo Card */}
-            <div className="col-span-7 relative aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#0B2545]/15 shadow-xl bg-slate-900 group">
-              <Image
-                src="/videos/center-entrance-poster.jpg"
-                alt="Elite Study Zone Amrut Nagar frosted glass smart keypad entrance"
-                fill
-                priority
-                sizes="(max-width: 1024px) 60vw, 320px"
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent text-white">
-                <span className="text-[9px] font-mono uppercase tracking-widest text-sky-300 font-bold block">
-                  Ghatkopar West
-                </span>
-                <span className="text-xs font-bold block leading-snug">
-                  Frosted Glass Entry &amp; Smart Keypad
-                </span>
-              </div>
-            </div>
+          {/* Right Hero Visual Bento: Interactive HD Center Video (Sound on Click) + Chair #10 + Floor Blueprint */}
+          <div className="lg:col-span-5 grid grid-cols-12 gap-3.5 max-w-xl mx-auto w-full items-stretch">
+            <HeroFeatureVideo />
 
             {/* Right Stack: Prime Seat #10 + Floor Blueprint */}
             <div className="col-span-5 flex flex-col gap-3.5">

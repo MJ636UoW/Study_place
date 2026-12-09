@@ -15,6 +15,8 @@ import {
   QrCode,
   Video,
   ChevronRight,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 interface VideoCardItem {
@@ -29,8 +31,18 @@ interface VideoCardItem {
 
 const CENTER_VIDEOS: VideoCardItem[] = [
   {
+    id: "main-tour",
+    badge: "Reel 01 • Full HD Walkthrough",
+    title: "Inside Elite Study Zone (HD Film)",
+    subtitle:
+      "Smooth full-HD sanctuary tour showcasing quiet study cabins, AC comfort, lighting, and dedicated desks.",
+    videoSrc: "/videos/Elite_Study_Zone_video.mp4",
+    posterSrc: "/videos/center-entrance-poster.jpg",
+    highlights: ["1080p HD Video", "Click for Sound", "Live Center Tour"],
+  },
+  {
     id: "entrance",
-    badge: "Reel 01 • Smart Entrance",
+    badge: "Reel 02 • Smart Entrance",
     title: "24/7 Digital Keypad & Glass Entrance",
     subtitle:
       "Frosted acoustic glass entry door, exterior digital keypad reader, scan-to-book standee, and drinking water station.",
@@ -40,7 +52,7 @@ const CENTER_VIDEOS: VideoCardItem[] = [
   },
   {
     id: "signage",
-    badge: "Reel 02 • Storefront & Identity",
+    badge: "Reel 03 • Storefront & Identity",
     title: "Amrut Nagar Sanctuary Facade",
     subtitle:
       "Bright illuminated bilingual marquee at Amrut Nagar, Ghatkopar West — easy to locate day or late evening.",
@@ -59,6 +71,7 @@ function ReelFrame({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(true);
 
   const togglePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -71,6 +84,19 @@ function ReelFrame({
       vid.pause();
       setIsPlaying(false);
     }
+  };
+
+  const toggleSoundInPlace = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const nextMuted = !vid.muted;
+    vid.muted = nextMuted;
+    if (!nextMuted) vid.volume = 1;
+    if (vid.paused) {
+      vid.play().catch(() => {});
+      setIsPlaying(true);
+    }
+    setIsMuted(nextMuted);
   };
 
   return (
@@ -92,10 +118,10 @@ function ReelFrame({
         </button>
       </div>
 
-      {/* True 9:16 Portrait Video Container — zero distortion or awkward cropping */}
+      {/* True 9:16 Portrait Video Container — autoplays silently, sound on click */}
       <div
         className="relative aspect-[9/16] w-full bg-slate-950 overflow-hidden cursor-pointer"
-        onClick={() => onExpand(item)}
+        onClick={toggleSoundInPlace}
       >
         <video
           ref={videoRef}
@@ -105,12 +131,33 @@ function ReelFrame({
           loop
           muted
           playsInline
-          preload="metadata"
+          preload={item.id === "main-tour" ? "auto" : "metadata"}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
         />
 
         {/* Subtle Bottom Gradient Overlay */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
+
+        {/* Sound Status Pill (Top Left) */}
+        <div
+          className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold flex items-center gap-1 backdrop-blur-md border transition-all ${
+            isMuted
+              ? "bg-slate-950/75 text-white/95 border-white/20"
+              : "bg-emerald-600/95 text-white border-emerald-300/60"
+          }`}
+        >
+          {isMuted ? (
+            <>
+              <VolumeX className="w-3 h-3 text-amber-300" />
+              <span>Tap for Sound</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-3 h-3 text-white" />
+              <span>Sound On</span>
+            </>
+          )}
+        </div>
 
         {/* Play / Pause Corner Pill */}
         <button
@@ -243,8 +290,8 @@ export function SanctuaryTourShowcase() {
           </div>
         </div>
 
-        {/* Right Twin Portrait Video Reels (7 Cols) */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-2xl mx-auto lg:max-w-none w-full">
+        {/* Right Portrait Video Reels Showcase (7 Cols) */}
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto lg:max-w-none w-full">
           {CENTER_VIDEOS.map((item) => (
             <ReelFrame key={item.id} item={item} onExpand={setExpandedVideo} />
           ))}
@@ -288,7 +335,6 @@ export function SanctuaryTourShowcase() {
                 poster={expandedVideo.posterSrc}
                 autoPlay
                 loop
-                muted
                 controls
                 playsInline
                 className="w-full h-full object-contain"
@@ -397,7 +443,6 @@ export function WorkstationVideoBar() {
                 poster={expandedVideo.posterSrc}
                 autoPlay
                 loop
-                muted
                 controls
                 playsInline
                 className="w-full h-full object-contain"
