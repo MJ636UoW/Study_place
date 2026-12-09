@@ -168,6 +168,7 @@ async function verifyCustomerPass(rawQr: string) {
         : (r.fitfaatCodeEssl || "").toUpperCase() === fitfaatCode && r.status === "approved"
     ) as any;
     if (reqMatch) {
+      matchedViaFitFaatCode = !bookingRef && Boolean(fitfaatCode);
       matchedBooking = {
         bookingRef: reqMatch.requestNumber || reqMatch.id,
         userName: reqMatch.userName || "Scholar",
