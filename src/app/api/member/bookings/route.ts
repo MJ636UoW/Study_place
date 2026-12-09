@@ -5,7 +5,7 @@ import { sendBookingConfirmationEmail } from "@/lib/mailer";
 import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 import { syncStudentWithFitFaat } from "@/lib/fitfaat";
 import { bookingsFixture } from "@/fixtures";
-import { getIstDateAndHour, normalizeSeatId } from "@/lib/dateUtils";
+import { getIstDateAndHour, getIstNowDetails, normalizeSeatId } from "@/lib/dateUtils";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 import { getLiveSeatsAvailability } from "@/lib/booking/seatAvailabilityServer";
 import { validateUpiUtrFormat } from "@/lib/payments/utrValidation";
@@ -189,7 +189,7 @@ export async function POST(req: NextRequest) {
   try {
     const booking = await req.json();
 
-    const { todayStr, currentHour } = getIstDateAndHour();
+    const { todayStr, currentHour, currentMinute } = getIstNowDetails();
     const bookingStartDate = booking.startDate || todayStr;
 
     // Strict validation: Reject past dates
@@ -200,13 +200,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Strict validation: For same-day bookings, hourly slots must start strictly in the future (after current hour)
+    // Strict validation: Reject past hours (allow 25-min grace for in-progress checkout of current hour)
     if (bookingStartDate === todayStr && booking.startHour !== undefined && booking.startHour !== null) {
       const selectedStartHour = Number(booking.startHour);
-      if (selectedStartHour <= currentHour) {
+      if (selectedStartHour < currentHour || (selectedStartHour === currentHour && currentMinute > 25)) {
         return NextResponse.json(
           {
-            error: `Same-day booking restriction: Current time is ${currentHour}:00 IST. Slots can only be booked for future times (after ${currentHour}:00).`,
+            error: `Same-day booking restriction: Current time is ${currentHour}:${String(currentMinute).padStart(2, "0")} IST. Please choose an upcoming slot.`,
           },
           { status: 400 }
         );

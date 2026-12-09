@@ -1463,13 +1463,16 @@ function BookContent() {
               body: JSON.stringify(newBooking),
             }).catch(() => null);
 
-            if (saveRes && saveRes.status === 409) {
-              const conflictData = await saveRes.json().catch(() => ({}));
+            if (saveRes && !saveRes.ok) {
+              const errData = await saveRes.json().catch(() => ({}));
               setError(
-                conflictData.message ||
-                  "This workstation was just booked by another scholar for the same time slot. Please pick another open desk."
+                errData.message ||
+                  errData.error ||
+                  "Unable to finalize your booking on the server. Please verify your details and try again."
               );
-              setSelectedSeat(null);
+              if (saveRes.status === 409) {
+                setSelectedSeat(null);
+              }
               return;
             }
 
