@@ -108,11 +108,11 @@ export interface PlanPricingRow {
 }
 
 export const DEFAULT_PRICING_MATRIX: PlanPricingRow[] = [
-  { shiftId: "quick_focus", shiftName: "Quick Focus", hours: 2, one_visit: 99, week: 549, month: 1349, weekend: 699 },
-  { shiftId: "deep_focus", shiftName: "Deep Focus", hours: 3, one_visit: 139, week: 679, month: 1799, weekend: 999 },
-  { shiftId: "study_shift", shiftName: "Study Shift", hours: 5, one_visit: 199, week: 999, month: 2599, weekend: 1399 },
-  { shiftId: "two_shifts", shiftName: "Two Shifts", hours: 10, one_visit: 299, week: 1599, month: 4499, weekend: 2099 },
-  { shiftId: "full_day", shiftName: "Full Day", hours: 15, one_visit: 349, week: 1999, month: 5999, weekend: 2499 },
+  { shiftId: "quick_focus", shiftName: "Quick Focus", hours: 2, one_visit: 99, week: 549, month: 999, weekend: 699 },
+  { shiftId: "deep_focus", shiftName: "Deep Focus", hours: 3, one_visit: 139, week: 679, month: 1249, weekend: 999 },
+  { shiftId: "study_shift", shiftName: "Study Shift", hours: 5, one_visit: 199, week: 999, month: 1999, weekend: 1399 },
+  { shiftId: "two_shifts", shiftName: "Two Shifts", hours: 10, one_visit: 299, week: 1599, month: 2599, weekend: 2099 },
+  { shiftId: "full_day", shiftName: "Full Day", hours: 15, one_visit: 349, week: 1999, month: 3899, weekend: 2499 },
 ];
 
 export function getPlanPrice(
