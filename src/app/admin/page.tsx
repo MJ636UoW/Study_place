@@ -35,7 +35,7 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
 import { AdminService, AuditEvent, EnquiryItem, ModeratedReview } from "@/lib/admin/adminService";
 import { bookingsFixture } from "@/fixtures";
-import { DEFAULT_PRICING_MATRIX, type PlanPricingRow, SHIFTS } from "@/lib/pricingMatrix";
+import { DEFAULT_PRICING_MATRIX, LOCKER_RATES, type PlanPricingRow, type PlanTenure, SHIFTS } from "@/lib/pricingMatrix";
 import { LayoutAndPhotoManager } from "@/components/admin/LayoutAndPhotoManager";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
 import { getIstDateAndHour } from "@/lib/dateUtils";
@@ -166,15 +166,11 @@ export default function AdminPage() {
   const [newPlanPriceINR, setNewPlanPriceINR] = useState(2499);
   const [newPlanName, setNewPlanName] = useState("");
 
-  const [pricingMatrix, setPricingMatrix] = useState<PlanPricingRow[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("esz_admin_pricing_matrix");
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return JSON.parse(JSON.stringify(DEFAULT_PRICING_MATRIX));
-  });
+  const [pricingMatrix, setPricingMatrix] = useState<PlanPricingRow[]>(() =>
+    JSON.parse(JSON.stringify(DEFAULT_PRICING_MATRIX))
+  );
+  const [lockerRates, setLockerRates] = useState<Record<PlanTenure, number>>({ ...LOCKER_RATES });
+  const [isSavingPricing, setIsSavingPricing] = useState(false);
 
   const handlePricingCellChange = (
     shiftId: string,
@@ -187,15 +183,52 @@ export default function AdminPage() {
     );
   };
 
-  const handleSavePricingMatrix = (e: React.FormEvent) => {
+  const handleSavePricingMatrix = async (e: React.FormEvent) => {
     e.preventDefault();
-    AdminService.updatePricingMatrix(pricingMatrix, staffId);
+    setIsSavingPricing(true);
     try {
-      localStorage.setItem("esz_admin_pricing_matrix", JSON.stringify(pricingMatrix));
-    } catch {}
-    showToast("Pricing chart successfully updated and published across center!");
-    setIsPlanOpen(false);
-    refreshAllState();
+      const quickRow = pricingMatrix.find((r) => r.shiftId === "quick_focus");
+      const fullRow = pricingMatrix.find((r) => r.shiftId === "full_day");
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pricingMatrix,
+          lockerRates,
+          oneTimeRegistrationFee: Number(oneTimeRegFeeInput),
+          ...(quickRow
+            ? {
+                hourlyRate: quickRow.one_visit,
+                weeklyRate: quickRow.week,
+                monthlyRate: quickRow.month,
+              }
+            : {}),
+          ...(fullRow ? { dayPassRate: fullRow.one_visit } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Failed to save pricing changes to server!");
+        return;
+      }
+      if (Array.isArray(data?.settings?.pricingMatrix)) {
+        setPricingMatrix(data.settings.pricingMatrix);
+      }
+      if (data?.settings?.lockerRates) {
+        setLockerRates(data.settings.lockerRates);
+      }
+      AdminService.updatePricingMatrix(pricingMatrix, staffId);
+      try {
+        localStorage.setItem("esz_admin_pricing_matrix", JSON.stringify(data?.settings?.pricingMatrix || pricingMatrix));
+      } catch {}
+      showToast("Pricing chart saved & published live across /plans and /book!");
+      setIsPlanOpen(false);
+      refreshAllState();
+    } catch {
+      showToast("Network error while saving pricing chart. Please try again.");
+    } finally {
+      setIsSavingPricing(false);
+    }
   };
 
   const [maintSeat, setMaintSeat] = useState("seat-02");
@@ -318,7 +351,7 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    fetch("/api/admin/settings")
+    fetch("/api/admin/settings", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.settings) {
@@ -354,7 +387,14 @@ export default function AdminPage() {
           if (s.dayPassRate) setDayPassRateInput(s.dayPassRate);
           if (s.weeklyRate) setWeeklyRateInput(s.weeklyRate);
           if (s.monthlyRate) setMonthlyRateInput(s.monthlyRate);
-          if (s.oneTimeRegistrationFee) setOneTimeRegFeeInput(s.oneTimeRegistrationFee);
+          if (typeof s.oneTimeRegistrationFee === "number") setOneTimeRegFeeInput(s.oneTimeRegistrationFee);
+          if (Array.isArray(s.pricingMatrix) && s.pricingMatrix.length > 0) {
+            setPricingMatrix(s.pricingMatrix);
+            AdminService.updatePricingMatrix(s.pricingMatrix, staffId);
+          }
+          if (s.lockerRates && typeof s.lockerRates === "object") {
+            setLockerRates(s.lockerRates);
+          }
           if (s.wifiSsid) setWifiSsidInput(s.wifiSsid);
           if (s.wifiPassword) setWifiPasswordInput(s.wifiPassword);
           if (s.centerAddress) setCenterAddressInput(s.centerAddress);
@@ -3072,9 +3112,43 @@ export default function AdminPage() {
             </table>
           </div>
 
+          <div className="p-3 bg-ivory-50 border border-ivory-300 rounded-xl grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-charcoal-600 mb-1">
+                Reg Fee (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={oneTimeRegFeeInput}
+                onChange={(e) => setOneTimeRegFeeInput(Number(e.target.value) || 0)}
+                className="w-full px-2 py-1.5 border border-ivory-300 rounded font-mono text-xs bg-white"
+              />
+            </div>
+            {(["one_visit", "week", "month", "weekend"] as PlanTenure[]).map((tKey) => (
+              <div key={tKey}>
+                <label className="block text-[10px] font-mono uppercase text-charcoal-600 mb-1">
+                  Locker {tKey.replace("_", " ")} (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={lockerRates[tKey]}
+                  onChange={(e) =>
+                    setLockerRates((prev) => ({
+                      ...prev,
+                      [tKey]: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                  className="w-full px-2 py-1.5 border border-ivory-300 rounded font-mono text-xs bg-white"
+                />
+              </div>
+            ))}
+          </div>
+
           <div className="pt-2 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setIsPlanOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" className="bg-forest-800 hover:bg-forest-700 font-bold">
+            <Button variant="primary" type="submit" isLoading={isSavingPricing} className="bg-forest-800 hover:bg-forest-700 font-bold">
               Save Pricing Chart
             </Button>
           </div>

@@ -1,7 +1,10 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Clock, ShieldCheck, Lock, Sparkles } from "lucide-react";
-import { DEFAULT_PRICING_MATRIX, SHIFTS, TENURES } from "@/lib/pricingMatrix";
+import { SHIFTS } from "@/lib/pricingMatrix";
+import { getActivePricingConfig } from "@/lib/pricingStore";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "All Plans & Pricing Chart • Elite Study Zone",
@@ -9,7 +12,13 @@ export const metadata = {
     "Official workstation plans and pricing chart for Elite Study Zone in Ghatkopar West, Mumbai. Hourly, Weekly, Monthly and Weekend packages.",
 };
 
-export default function PlansPage() {
+export default async function PlansPage() {
+  const { pricingMatrix, lockerRates, oneTimeRegistrationFee } = await getActivePricingConfig();
+  const minOneVisit = Math.min(...pricingMatrix.map((r) => r.one_visit));
+  const minWeek = Math.min(...pricingMatrix.map((r) => r.week));
+  const minMonth = Math.min(...pricingMatrix.map((r) => r.month));
+  const minWeekend = Math.min(...pricingMatrix.map((r) => r.weekend));
+
   return (
     <div className="w-full bg-white py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-12">
       {/* =========================================================================
@@ -44,7 +53,7 @@ export default function PlansPage() {
           </div>
           <div className="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Registration Fee: ₹0 for One Visit &bull; +₹200 for Weekly/Monthly/Weekend</span>
+            <span>Registration Fee: ₹0 for One Visit &bull; +₹{oneTimeRegistrationFee} for Weekly/Monthly/Weekend</span>
           </div>
         </div>
 
@@ -61,7 +70,7 @@ export default function PlansPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-ivory-200 text-sm">
-              {DEFAULT_PRICING_MATRIX.map((row, idx) => {
+              {pricingMatrix.map((row, idx) => {
                 const shiftDef = SHIFTS.find((s) => s.id === row.shiftId);
                 const isEven = idx % 2 === 0;
                 return (
@@ -143,13 +152,13 @@ export default function PlansPage() {
           <div className="flex items-start gap-2">
             <Check className="w-4 h-4 text-forest-700 flex-shrink-0 mt-0.5" />
             <span>
-              <strong>Registration Fees:</strong> ₹0 for One-Day / One-Visit Plan. One-time ₹200 applies to Weekly, Monthly, and Weekend plans, and is permanently waived on all subsequent renewals.
+              <strong>Registration Fees:</strong> ₹0 for One-Day / One-Visit Plan. One-time ₹{oneTimeRegistrationFee} applies to Weekly, Monthly, and Weekend plans, and is permanently waived on all subsequent renewals.
             </span>
           </div>
           <div className="flex items-start gap-2">
             <Lock className="w-4 h-4 text-forest-700 flex-shrink-0 mt-0.5" />
             <span>
-              <strong>Storage Lockers:</strong> Dedicated personal locker option (#01–#24) available upon checkout (₹49 for one visit, ₹99 for weekly, ₹299 for monthly/weekend).
+              <strong>Storage Lockers:</strong> Dedicated personal locker option (#01–#24) available upon checkout (₹{lockerRates.one_visit} for one visit, ₹{lockerRates.week} for weekly, ₹{lockerRates.month} for monthly, ₹{lockerRates.weekend} for weekend).
             </span>
           </div>
           <div className="flex items-start gap-2">
@@ -183,7 +192,7 @@ export default function PlansPage() {
                 Pay-as-you-go single visit for quick revision, test series, and sprint study.
               </p>
               <div className="text-2xl font-serif font-extrabold text-charcoal-900 pt-2 border-t border-ivory-200">
-                Starting ₹99 <span className="text-xs font-normal text-charcoal-500 font-mono">/ 2 hrs</span>
+                Starting ₹{minOneVisit.toLocaleString("en-IN")} <span className="text-xs font-normal text-charcoal-500 font-mono">/ 2 hrs</span>
               </div>
               <ul className="text-xs text-charcoal-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-1.5">✓ Custom start & end time</li>
@@ -212,7 +221,7 @@ export default function PlansPage() {
                 7 full days of dedicated workstation access during syllabus sprints and revisions.
               </p>
               <div className="text-2xl font-serif font-extrabold text-charcoal-900 pt-2 border-t border-ivory-200">
-                Starting ₹549 <span className="text-xs font-normal text-charcoal-500 font-mono">/ week</span>
+                Starting ₹{minWeek.toLocaleString("en-IN")} <span className="text-xs font-normal text-charcoal-500 font-mono">/ week</span>
               </div>
               <ul className="text-xs text-charcoal-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-1.5">✓ 7 days guaranteed access</li>
@@ -244,7 +253,7 @@ export default function PlansPage() {
                 Your permanent daily desk, smart keypad PIN, and optimal distraction-free routine.
               </p>
               <div className="text-2xl font-serif font-extrabold text-forest-900 pt-2 border-t border-forest-200">
-                Starting ₹1,349 <span className="text-xs font-normal text-charcoal-500 font-mono">/ month</span>
+                Starting ₹{minMonth.toLocaleString("en-IN")} <span className="text-xs font-normal text-charcoal-500 font-mono">/ month</span>
               </div>
               <ul className="text-xs text-charcoal-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-1.5">✓ 30 days continuous tenure</li>
@@ -273,7 +282,7 @@ export default function PlansPage() {
                 Every Saturday & Sunday of the month tailored for working professionals and UPSC aspirants.
               </p>
               <div className="text-2xl font-serif font-extrabold text-charcoal-900 pt-2 border-t border-ivory-200">
-                Starting ₹699 <span className="text-xs font-normal text-charcoal-500 font-mono">/ 8 days</span>
+                Starting ₹{minWeekend.toLocaleString("en-IN")} <span className="text-xs font-normal text-charcoal-500 font-mono">/ 8 days</span>
               </div>
               <ul className="text-xs text-charcoal-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-1.5">✓ 8 weekend days (Sat & Sun)</li>

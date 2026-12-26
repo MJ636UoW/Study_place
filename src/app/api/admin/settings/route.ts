@@ -3,6 +3,9 @@ import { isMongoAvailable } from "@/lib/hybridDb";
 import { AdminSettings } from "@/models/AdminSettings";
 import { hashPassword, comparePassword } from "@/lib/auth";
 import { isTest101Active, setTest101Active } from "@/lib/testPass101";
+import { getActivePricingConfig, setActivePricingConfig } from "@/lib/pricingStore";
+
+export const dynamic = "force-dynamic";
 
 // Resilient memory cache if MongoDB is offline
 let cachedSettings = {
@@ -54,6 +57,7 @@ let cachedSettings = {
 };
 
 export async function GET() {
+  const pricing = await getActivePricingConfig();
   try {
     const mongoOk = await isMongoAvailable();
     if (mongoOk) {
@@ -97,7 +101,9 @@ export async function GET() {
           dayPassRate: settings.dayPassRate || 249,
           weeklyRate: settings.weeklyRate || 799,
           monthlyRate: settings.monthlyRate || 2499,
-          oneTimeRegistrationFee: settings.oneTimeRegistrationFee || 200,
+          oneTimeRegistrationFee: pricing.oneTimeRegistrationFee,
+          pricingMatrix: pricing.pricingMatrix,
+          lockerRates: pricing.lockerRates,
           wifiSsid: settings.wifiSsid || "EliteStudy_5G",
           wifiPassword: settings.wifiPassword || "FocusQuiet2026",
           centerAddress: settings.centerAddress || cachedSettings.centerAddress,
@@ -123,6 +129,9 @@ export async function GET() {
       razorpayKeySecret: cachedSettings.razorpayKeySecret ? "••••••••" : "",
       stripeSecretKey: cachedSettings.stripeSecretKey ? "••••••••" : "",
       gmailAppPass: cachedSettings.gmailAppPass ? "••••••••" : "",
+      oneTimeRegistrationFee: pricing.oneTimeRegistrationFee,
+      pricingMatrix: pricing.pricingMatrix,
+      lockerRates: pricing.lockerRates,
       testPass101Active: await isTest101Active(),
     },
   });
@@ -168,6 +177,8 @@ export async function POST(req: NextRequest) {
       weeklyRate,
       monthlyRate,
       oneTimeRegistrationFee,
+      pricingMatrix,
+      lockerRates,
       wifiSsid,
       wifiPassword,
       centerAddress,
@@ -455,6 +466,18 @@ export async function POST(req: NextRequest) {
       if (settingsDoc) settingsDoc.testPass101Active = testPass101Active;
     }
 
+    const updatedPricing = await setActivePricingConfig({
+      ...(pricingMatrix !== undefined ? { pricingMatrix } : {}),
+      ...(lockerRates !== undefined ? { lockerRates } : {}),
+      ...(oneTimeRegistrationFee !== undefined ? { oneTimeRegistrationFee } : {}),
+    });
+    cachedSettings.oneTimeRegistrationFee = updatedPricing.oneTimeRegistrationFee;
+    if (settingsDoc) {
+      settingsDoc.pricingMatrix = updatedPricing.pricingMatrix;
+      settingsDoc.lockerRates = updatedPricing.lockerRates;
+      settingsDoc.oneTimeRegistrationFee = updatedPricing.oneTimeRegistrationFee;
+    }
+
     if (settingsDoc) {
       await settingsDoc.save();
     }
@@ -462,7 +485,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "Admin & Payment settings saved successfully!",
-      settings: cachedSettings,
+      settings: {
+        ...cachedSettings,
+        oneTimeRegistrationFee: updatedPricing.oneTimeRegistrationFee,
+        pricingMatrix: updatedPricing.pricingMatrix,
+        lockerRates: updatedPricing.lockerRates,
+      },
     });
   } catch (error: any) {
     console.error("Admin settings save error:", error);

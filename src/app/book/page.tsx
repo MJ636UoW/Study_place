@@ -177,18 +177,22 @@ function BookContent() {
     }
   }, [availableHours, startHour, isSelectedDateToday, istInfo.todayStr]);
 
+  // Live admin-managed pricing state (synced from /api/admin/settings)
+  const [pricingMatrix, setPricingMatrix] = useState(DEFAULT_PRICING_MATRIX);
+  const [lockerRates, setLockerRates] = useState(LOCKER_RATES);
+  const [oneTimeRegFee, setOneTimeRegFee] = useState<number>(200);
+
   // Pricing calculations
   const basePlanPrice = useMemo(() => {
-    return getPlanPrice(selectedShiftId, tenure);
-  }, [selectedShiftId, tenure]);
+    return getPlanPrice(selectedShiftId, tenure, pricingMatrix);
+  }, [selectedShiftId, tenure, pricingMatrix]);
 
-  // One-time registration fee: ₹0 for one_visit; ₹200 for week, month, weekend (waived for renewals)
-  const ONE_TIME_REG_FEE = 200;
+  // One-time registration fee: ₹0 for one_visit; dynamic fee for week, month, weekend (waived for renewals)
   const isRegistrationApplicable = tenure !== "one_visit" && !isReturningMember;
-  const registrationFee = isRegistrationApplicable ? ONE_TIME_REG_FEE : 0;
+  const registrationFee = isRegistrationApplicable ? oneTimeRegFee : 0;
 
   // Locker fee
-  const lockerFee = withLocker ? LOCKER_RATES[tenure] : 0;
+  const lockerFee = withLocker ? lockerRates[tenure] : 0;
 
   // Total amount payable
   const totalPayableAmount = basePlanPrice + registrationFee + lockerFee;
@@ -299,20 +303,42 @@ function BookContent() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
 
-    // Load custom seat & locker images uploaded by admin
-    fetch("/api/admin/settings")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.settings) {
-          if (d.settings.seatCustomImages) setSeatCustomImages(d.settings.seatCustomImages);
-          if (d.settings.lockerCustomImages) setLockerCustomImages(d.settings.lockerCustomImages);
-          if (d.settings.lockerLayoutImage) setLockerLayoutImage(d.settings.lockerLayoutImage);
-          if (d.settings.workstationLayoutImage) setWorkstationLayoutImage(d.settings.workstationLayoutImage);
-        }
-      })
-      .catch(() => {});
+    // Load custom seat/locker images and live pricing config saved by admin
+    const fetchLiveSettings = () => {
+      fetch("/api/admin/settings", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.settings) {
+            if (d.settings.seatCustomImages) setSeatCustomImages(d.settings.seatCustomImages);
+            if (d.settings.lockerCustomImages) setLockerCustomImages(d.settings.lockerCustomImages);
+            if (d.settings.lockerLayoutImage) setLockerLayoutImage(d.settings.lockerLayoutImage);
+            if (d.settings.workstationLayoutImage) setWorkstationLayoutImage(d.settings.workstationLayoutImage);
+            if (Array.isArray(d.settings.pricingMatrix) && d.settings.pricingMatrix.length > 0) {
+              setPricingMatrix(d.settings.pricingMatrix);
+            }
+            if (d.settings.lockerRates && typeof d.settings.lockerRates === "object") {
+              setLockerRates(d.settings.lockerRates);
+            }
+            if (typeof d.settings.oneTimeRegistrationFee === "number") {
+              setOneTimeRegFee(d.settings.oneTimeRegistrationFee);
+            }
+          }
+        })
+        .catch(() => {});
+    };
 
-    return () => window.removeEventListener("resize", checkMobile);
+    fetchLiveSettings();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") fetchLiveSettings();
+    };
+    window.addEventListener("focus", fetchLiveSettings);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+
+    return () => {
+      window.removeEventListener("resize", checkMobile);
+      window.removeEventListener("focus", fetchLiveSettings);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+    };
   }, []);
 
   // Query Replaceable Adapter whenever dates or time change, or when tab regains focus
@@ -619,7 +645,7 @@ function BookContent() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {TENURES.map((t) => {
             const isSelected = tenure === t.id;
-            const price = getPlanPrice(selectedShiftId, t.id);
+            const price = getPlanPrice(selectedShiftId, t.id, pricingMatrix);
             return (
               <button
                 key={t.id}
@@ -669,7 +695,7 @@ function BookContent() {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {SHIFTS.map((shift) => {
               const isSelected = selectedShiftId === shift.id;
-              const shiftPrice = getPlanPrice(shift.id, tenure);
+              const shiftPrice = getPlanPrice(shift.id, tenure, pricingMatrix);
               return (
                 <button
                   key={shift.id}
@@ -851,7 +877,7 @@ function BookContent() {
 
         {/* =========================================================================
             REGISTRATION FEE BANNER
-            ₹0 for One Visit; +₹200 for Weekly, Monthly, Weekend (waived on renewal)
+            ₹0 for One Visit; +₹{oneTimeRegFee} for Weekly, Monthly, Weekend (waived on renewal)
             ========================================================================= */}
         {tenure !== "one_visit" && (
           <div className="p-4 bg-emerald-50/90 border border-emerald-300 rounded-xl text-xs font-mono space-y-1.5">
@@ -861,7 +887,7 @@ function BookContent() {
                 {isReturningMember ? (
                   <strong className="text-emerald-700">₹0 (Waived — Returning Member Renewal)</strong>
                 ) : (
-                  <strong className="text-emerald-900">+₹{ONE_TIME_REG_FEE} INR (First-time members only)</strong>
+                  <strong className="text-emerald-900">+₹{oneTimeRegFee} INR (First-time members only)</strong>
                 )}
               </span>
             </div>
@@ -889,7 +915,7 @@ function BookContent() {
               </h3>
             </div>
             <div className="text-xs font-mono text-charcoal-600">
-              Rate for {tenure.replace("_", " ")}: <strong>+₹{LOCKER_RATES[tenure]} INR</strong>
+              Rate for {tenure.replace("_", " ")}: <strong>+₹{lockerRates[tenure]} INR</strong>
             </div>
           </div>
 
@@ -924,7 +950,7 @@ function BookContent() {
                 <div className="font-serif text-sm text-charcoal-900">With Dedicated Locker</div>
                 <div className="text-[11px] text-charcoal-500 font-sans mt-0.5">Private steel locker with key</div>
               </div>
-              <span className="font-mono text-xs text-forest-800 font-bold">+₹{LOCKER_RATES[tenure]} INR</span>
+              <span className="font-mono text-xs text-forest-800 font-bold">+₹{lockerRates[tenure]} INR</span>
             </button>
           </div>
 
@@ -1016,7 +1042,7 @@ function BookContent() {
                   </div>
                   <div className="flex items-center justify-between text-forest-800 font-bold pt-1.5 border-t border-ivory-200">
                     <span>Locker Add-on Fee:</span>
-                    <span>₹{LOCKER_RATES[tenure]} INR (Added to Total)</span>
+                    <span>₹{lockerRates[tenure]} INR (Added to Total)</span>
                   </div>
                 </div>
               </div>

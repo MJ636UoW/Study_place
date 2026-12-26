@@ -38,6 +38,21 @@ export interface IAdminSettings extends Document {
   weeklyRate?: number;
   monthlyRate?: number;
   oneTimeRegistrationFee?: number;
+  pricingMatrix?: Array<{
+    shiftId: string;
+    shiftName: string;
+    hours: number;
+    one_visit: number;
+    week: number;
+    month: number;
+    weekend: number;
+  }>;
+  lockerRates?: {
+    one_visit: number;
+    week: number;
+    month: number;
+    weekend: number;
+  };
   wifiSsid?: string;
   wifiPassword?: string;
   centerAddress?: string;
@@ -94,6 +109,29 @@ const AdminSettingsSchema: Schema<IAdminSettings> = new Schema(
     weeklyRate: { type: Number, default: 799 },
     monthlyRate: { type: Number, default: 2499 },
     oneTimeRegistrationFee: { type: Number, default: 200 },
+    pricingMatrix: {
+      type: [
+        {
+          shiftId: { type: String, required: true },
+          shiftName: { type: String, required: true },
+          hours: { type: Number, required: true },
+          one_visit: { type: Number, required: true },
+          week: { type: Number, required: true },
+          month: { type: Number, required: true },
+          weekend: { type: Number, required: true },
+        },
+      ],
+      default: undefined,
+    },
+    lockerRates: {
+      type: {
+        one_visit: { type: Number, default: 49 },
+        week: { type: Number, default: 99 },
+        month: { type: Number, default: 299 },
+        weekend: { type: Number, default: 299 },
+      },
+      default: undefined,
+    },
     wifiSsid: { type: String, default: "EliteStudy_5G" },
     wifiPassword: { type: String, default: "FocusQuiet2026" },
     centerAddress: { type: String, default: "Amrut Nagar, Near Shreyas Cinema, LBS Marg, Ghatkopar West, Mumbai 400086" },
