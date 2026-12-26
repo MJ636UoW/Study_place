@@ -220,7 +220,17 @@ export async function resolveFitFaatIds(options: {
     hourList.find((h) => Number(h.Hours) === Number(targetHours)) ||
     hourList[0];
 
-  const membershipHoursId = matchedHour?.GymMembershipHoursId || 1;
+  const defaultHourIdByMembership = (): number => {
+    if (membershipId === 14394) return targetHours >= 15 ? 9 : 7; // Monthly Plan (15h=9, 2h=7)
+    if (membershipId === 14395) return 6; // Weekly Plan (2h=6)
+    if (membershipId === 14397) return 8; // Weekend Plan (2h=8)
+    if (targetHours >= 15) return 5;
+    if (targetHours >= 10) return 4;
+    if (targetHours >= 5) return 3;
+    if (targetHours >= 3) return 2;
+    return 1;
+  };
+  const membershipHoursId = matchedHour?.GymMembershipHoursId || defaultHourIdByMembership();
 
   // 3. Resolve Seat (from Get_GymLibrarySeatList — strictly match Name number first, since Seat 11 & 12 IDs are swapped in FitFaat!)
   const seatNum = extractDeskNumber(options.seatId);
@@ -418,20 +428,7 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
 
     fitfaatUserId = fitfaatUserId || extractUserId(regRes.data);
 
-    // Also register Gym Prospect (captures lead even if user already existed)
-    const prospectRes = await fitfaatPost("/Api/Web/User_Registration_With_Gym_Prospect", {
-      GymId: FITFAAT_CONFIG.masterId,
-      Mobile: cleanMobile,
-      Name: name || "Elite Scholar",
-      Email: email,
-      CountryId: "1",
-      Gender: "Male",
-      Image_base64String: "",
-    });
-    rawTrace.prospect = prospectRes.data;
-    fitfaatUserId = fitfaatUserId || extractUserId(prospectRes.data);
-
-    // If User_Registration returned "Email/Mobile Already Taken" without UserId, resolve existing UserId
+    // Resolve existing UserId if User_Registration returned "Email/Mobile Already Taken" without UserId
     if (!fitfaatUserId) {
       const lookupRes = await fitfaatPost("/Api/Web/User_Send_OTP_Get_Detail", {
         MasterId: FITFAAT_CONFIG.masterId,
@@ -443,6 +440,8 @@ export async function syncStudentWithFitFaat(params: SyncStudentParams): Promise
       rawTrace.userLookup = lookupRes.data;
       fitfaatUserId = extractUserId(lookupRes.data);
     }
+
+    const prospectRes = { data: { IsSuccess: Boolean(fitfaatUserId), Message: "" } };
 
     // ------------------------------------------------------------------
     // STEP 2: Resolve FitFaat Membership, Hour, Seat / Locker & Purchase Slot

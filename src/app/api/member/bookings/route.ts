@@ -407,6 +407,16 @@ export async function POST(req: NextRequest) {
         fitfaatQrUrl = fitRes.fitfaatQrCodeUrl || "";
         fitfaatCodeEssl = fitRes.codeEssl || "";
 
+        // Always persist QR pass, Door PIN & FitFaat Code_ESSL into BookingEngine immediately
+        // so /dashboard, /admin & /api/door/verify-qr recognize every instant-paid user's QR
+        BookingEngine.markRequestApprovedMetadata(bookingRef, {
+          qrPassToken,
+          fitfaatQrUrl,
+          fitfaatCodeEssl,
+          fitfaatUserId: fitRes.fitfaatUserId || existingFitFaatUserId || "",
+          doorPin,
+        });
+
         const { isMongoAvailable } = await import("@/lib/hybridDb");
         if (await isMongoAvailable()) {
           const { Booking } = await import("@/models/Booking");
@@ -427,7 +437,16 @@ export async function POST(req: NextRequest) {
         }
       } catch (e) {
         console.warn("[FitFaat] Booking sync error:", e);
+        BookingEngine.markRequestApprovedMetadata(bookingRef, {
+          qrPassToken,
+          doorPin,
+        });
       }
+    } else {
+      BookingEngine.markRequestApprovedMetadata(bookingRef, {
+        qrPassToken,
+        doorPin,
+      });
     }
 
     // 3. If pre-approved / instant walk-in: Dispatch immediately
