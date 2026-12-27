@@ -11,6 +11,14 @@ export async function GET(req: NextRequest) {
     const hoursRaw = sp.get("hours");
     const startHourRaw = sp.get("startHour");
     const dailySlot = sp.get("dailySlot") || "";
+    const splitSessionsRaw = sp.get("splitSessions");
+    let splitSessions = undefined;
+    if (splitSessionsRaw) {
+      try {
+        const parsed = JSON.parse(splitSessionsRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) splitSessions = parsed;
+      } catch {}
+    }
 
     if (!startDate) {
       return NextResponse.json(
@@ -25,6 +33,7 @@ export async function GET(req: NextRequest) {
       hours: hoursRaw ? Number(hoursRaw) : undefined,
       startHour: startHourRaw !== null && startHourRaw !== "" ? Number(startHourRaw) : null,
       dailySlot,
+      splitSessions,
     });
 
     return NextResponse.json({ success: true, availabilities });

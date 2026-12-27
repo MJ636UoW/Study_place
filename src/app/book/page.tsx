@@ -29,6 +29,16 @@ import {
   getTomorrowDateStr,
 } from "@/lib/dateUtils";
 import {
+  getDefaultSplitSessions,
+  validateSplitSessions,
+  formatHour12Short,
+  OPERATING_START_HOUR,
+  OPERATING_END_HOUR,
+  SPLIT_ELIGIBLE_MIN_HOURS,
+  type BookingMode,
+  type SplitSessionInput,
+} from "@/lib/booking/splitSessions";
+import {
   ShiftId,
   PlanTenure,
   SHIFTS,
@@ -140,10 +150,41 @@ function BookContent() {
   };
 
   const endHour = Math.min(23, startHour + dailyHours);
-  const timeSlotLabel = `${formatHourLabel(startHour)} — ${formatHourLabel(endHour)} (${dailyHours} hrs daily)`;
+  const canSplitBooking = dailyHours > SPLIT_ELIGIBLE_MIN_HOURS;
+  const [bookingMode, setBookingMode] = useState<BookingMode>("continuous");
+  const [splitSessionInputs, setSplitSessionInputs] = useState<SplitSessionInput[]>(() =>
+    getDefaultSplitSessions(10)
+  );
+
+  // Reset to continuous when switching to <= 5 hrs; seed sensible split defaults when switching to > 5 hrs
+  useEffect(() => {
+    if (!canSplitBooking) {
+      setBookingMode("continuous");
+    } else {
+      setSplitSessionInputs(getDefaultSplitSessions(dailyHours));
+    }
+  }, [canSplitBooking, dailyHours]);
 
   // Strict Restriction: Check which hours are valid for the selected date
   const isSelectedDateToday = startDate === istInfo.todayStr;
+
+  const splitValidation = useMemo(() => {
+    if (!canSplitBooking || bookingMode !== "split") return null;
+    return validateSplitSessions({
+      sessions: splitSessionInputs,
+      expectedTotalHours: dailyHours,
+      isToday: isSelectedDateToday,
+      currentHour: istInfo.currentHour,
+    });
+  }, [canSplitBooking, bookingMode, splitSessionInputs, dailyHours, isSelectedDateToday, istInfo.currentHour]);
+
+  const activeSplitSessions =
+    canSplitBooking && bookingMode === "split" && splitValidation?.valid ? splitValidation.sessions : [];
+
+  const timeSlotLabel =
+    canSplitBooking && bookingMode === "split" && splitValidation?.summaryLabel
+      ? `Split: ${splitValidation.summaryLabel}`
+      : `${formatHourLabel(startHour)} — ${formatHourLabel(endHour)} (${dailyHours} hrs daily)`;
 
   const availableHours = useMemo(() => {
     const ALL_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
@@ -354,8 +395,9 @@ function BookContent() {
           endDate: calculatedEndDate,
           duration: durationTypeForEngine,
           hours: dailyHours,
-          startHour,
+          startHour: activeSplitSessions.length > 0 ? activeSplitSessions[0].startHour : startHour,
           dailySlot: timeSlotLabel,
+          splitSessions: activeSplitSessions.length > 0 ? activeSplitSessions : undefined,
         })
         .then((data) => {
           if (!cancelled) {
@@ -395,7 +437,7 @@ function BookContent() {
       window.removeEventListener("focus", handleFocusRefresh);
       document.removeEventListener("visibilitychange", handleFocusRefresh);
     };
-  }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours, timeSlotLabel]);
+  }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours, timeSlotLabel, activeSplitSessions]);
 
   // Handle seat selection + real-time FitFaat availability check
   const handleSelectSeat = (seat: Seat) => {
@@ -531,6 +573,10 @@ function BookContent() {
     }
     if (cleanPhoneDigits.length !== 10) {
       setHoldFormError("Please enter a valid 10-digit WhatsApp mobile number (required for FitFaat & eSSL Door QR pass).");
+      return;
+    }
+    if (canSplitBooking && bookingMode === "split" && (!splitValidation || !splitValidation.valid)) {
+      setHoldFormError(splitValidation?.error || "Please complete your split session schedule before proceeding.");
       return;
     }
 
@@ -742,8 +788,183 @@ function BookContent() {
             </span>
           </div>
 
-          {/* Start Hour Horizontal Selector with Same-Day Time Lock */}
-          <div className="space-y-1.5">
+          {/* Booking Mode Toggle (ONLY shown when duration > 5 hours) */}
+          {canSplitBooking && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2">
+              <button
+                type="button"
+                onClick={() => setBookingMode("continuous")}
+                className={`p-3 border-2 rounded-xl text-left transition-all ${
+                  bookingMode === "continuous"
+                    ? "border-forest-800 bg-white ring-2 ring-forest-600 shadow-sm"
+                    : "border-ivory-300 bg-white/60 hover:bg-white"
+                }`}
+              >
+                <div className="font-serif text-sm font-bold text-charcoal-900">Continuous Booking</div>
+                <div className="text-[11px] font-sans text-charcoal-600">
+                  {dailyHours} consecutive hours in one single session
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBookingMode("split");
+                  setSplitSessionInputs(getDefaultSplitSessions(dailyHours));
+                }}
+                className={`p-3 border-2 rounded-xl text-left transition-all ${
+                  bookingMode === "split"
+                    ? "border-forest-800 bg-white ring-2 ring-forest-600 shadow-sm"
+                    : "border-ivory-300 bg-white/60 hover:bg-white"
+                }`}
+              >
+                <div className="font-serif text-sm font-bold text-charcoal-900">
+                  Split Booking / Flexible Time Slots
+                </div>
+                <div className="text-[11px] font-sans text-charcoal-600">
+                  Divide {dailyHours} hours across multiple sessions on the same day
+                </div>
+              </button>
+            </div>
+          )}
+
+          {canSplitBooking && bookingMode === "split" ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span className="font-bold text-charcoal-800">
+                  Total Booking Duration: {dailyHours} Hours
+                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2.5 py-0.5 rounded border font-bold ${
+                      splitValidation?.valid
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                        : "bg-amber-50 text-amber-800 border-amber-300"
+                    }`}
+                  >
+                    Allocated: {splitValidation?.totalAllocatedHours ?? 0}/{dailyHours} Hours
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded border bg-white text-charcoal-700 border-ivory-300">
+                    Remaining: {splitValidation?.remainingHours ?? dailyHours} Hours
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {splitSessionInputs.map((sess, idx) => {
+                  const dur = Math.max(0, sess.endHour - sess.startHour);
+                  return (
+                    <div
+                      key={idx}
+                      className="p-3 bg-white border border-ivory-300 rounded-xl flex flex-col sm:flex-row sm:items-center gap-3 justify-between"
+                    >
+                      <div className="font-mono text-xs font-bold text-forest-900 shrink-0">
+                        Session {idx + 1}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+                        <label className="flex items-center gap-1.5">
+                          <span className="text-charcoal-500">Start:</span>
+                          <select
+                            value={sess.startHour}
+                            onChange={(e) => {
+                              const nextStart = Number(e.target.value);
+                              setSplitSessionInputs((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? {
+                                        startHour: nextStart,
+                                        endHour: Math.max(nextStart + 1, item.endHour),
+                                      }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="px-2 py-1.5 border border-ivory-300 rounded-lg bg-ivory-50 text-charcoal-900 font-bold"
+                          >
+                            {Array.from(
+                              { length: OPERATING_END_HOUR - OPERATING_START_HOUR },
+                              (_, k) => OPERATING_START_HOUR + k
+                            ).map((h) => (
+                              <option key={h} value={h}>
+                                {formatHour12Short(h)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex items-center gap-1.5">
+                          <span className="text-charcoal-500">End:</span>
+                          <select
+                            value={sess.endHour}
+                            onChange={(e) => {
+                              const nextEnd = Number(e.target.value);
+                              setSplitSessionInputs((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, endHour: nextEnd } : item
+                                )
+                              );
+                            }}
+                            className="px-2 py-1.5 border border-ivory-300 rounded-lg bg-ivory-50 text-charcoal-900 font-bold"
+                          >
+                            {Array.from(
+                              { length: OPERATING_END_HOUR - OPERATING_START_HOUR },
+                              (_, k) => OPERATING_START_HOUR + k + 1
+                            ).map((h) => (
+                              <option key={h} value={h}>
+                                {formatHour12Short(h)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <span className="px-2 py-1 bg-forest-50 border border-forest-200 rounded text-forest-900 font-bold">
+                          {dur} {dur === 1 ? "hr" : "hrs"}
+                        </span>
+                        {splitSessionInputs.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSplitSessionInputs((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-rose-700 hover:underline font-bold text-[11px]"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastEnd = splitSessionInputs.reduce(
+                      (max, s) => Math.max(max, s.endHour),
+                      OPERATING_START_HOUR
+                    );
+                    const nextStart = Math.min(OPERATING_END_HOUR - 1, Math.max(OPERATING_START_HOUR, lastEnd + 1));
+                    const rem = Math.max(1, splitValidation?.remainingHours || 1);
+                    const nextEnd = Math.min(OPERATING_END_HOUR, nextStart + rem);
+                    setSplitSessionInputs((prev) => [...prev, { startHour: nextStart, endHour: nextEnd }]);
+                  }}
+                  className="px-3 py-1.5 bg-white border border-forest-700 text-forest-800 rounded-lg text-xs font-mono font-bold hover:bg-forest-50"
+                >
+                  + Add Session
+                </button>
+                <span className="text-[11px] font-sans text-charcoal-600">
+                  Gaps between sessions are free and not counted as booked hours.
+                </span>
+              </div>
+
+              {splitValidation && !splitValidation.valid && (
+                <div className="p-3 bg-rose-50 border border-rose-300 rounded-lg text-xs font-sans text-rose-900 font-semibold">
+                  {splitValidation.error}
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Start Hour Horizontal Selector with Same-Day Time Lock */
+            <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono text-charcoal-600">
                 Select Start Time:
@@ -783,6 +1004,7 @@ function BookContent() {
               })}
             </div>
           </div>
+          )}
 
           {/* Slot Summary */}
           <div className="p-3 bg-white border border-ivory-300 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
@@ -1468,8 +1690,10 @@ function BookContent() {
               hours: dailyHours,
               startDate: startDate,
               endDate: calculatedEndDate,
-              startHour: startHour,
+              startHour: activeSplitSessions.length > 0 ? activeSplitSessions[0].startHour : startHour,
               dailySlot: timeSlotLabel,
+              bookingMode: activeSplitSessions.length > 0 ? "split" : "continuous",
+              splitSessions: activeSplitSessions.length > 0 ? activeSplitSessions : undefined,
               requestStatus: isInstantGateway ? "approved" : "pending_approval",
               paymentStatus: isInstantGateway ? "paid" : "awaiting_verification",
               utrNumber: isInstantGateway ? "" : cleanUtr,

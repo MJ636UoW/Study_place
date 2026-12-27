@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateQrPngBuffer } from "@/lib/qr/qrPng";
-import { extractBookingRefFromQr } from "@/lib/qr/qrToken";
+import {
+  buildCanonicalQrVerifyUrl,
+  extractBookingRefFromQr,
+  extractTokenFromQrOrUrl,
+} from "@/lib/qr/qrToken";
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { Booking } from "@/models/Booking";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const token = (req.nextUrl.searchParams.get("token") || "").trim();
-  const bookingRef = extractBookingRefFromQr(token);
+  const rawToken = (req.nextUrl.searchParams.get("token") || "").trim();
+  const cleanToken = extractTokenFromQrOrUrl(rawToken);
+  const bookingRef = extractBookingRefFromQr(cleanToken);
+  const rawMode = req.nextUrl.searchParams.get("raw") === "1";
 
   if (!bookingRef) {
     return NextResponse.json({ error: "Invalid QR pass token." }, { status: 400 });
@@ -25,7 +31,8 @@ export async function GET(req: NextRequest) {
     // Allow rendering QR image cleanly if DB check fails transiently
   }
 
-  const pngBuffer = generateQrPngBuffer(token, 7);
+  const qrPayload = rawMode ? cleanToken : buildCanonicalQrVerifyUrl(cleanToken);
+  const pngBuffer = generateQrPngBuffer(qrPayload, 8);
   return new NextResponse(new Uint8Array(pngBuffer), {
     status: 200,
     headers: {

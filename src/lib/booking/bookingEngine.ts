@@ -612,6 +612,8 @@ export class BookingEngine {
     hours?: number;
     startHour?: number;
     dailySlot?: string;
+    bookingMode?: "continuous" | "split";
+    splitSessions?: Array<{ startHour: number; endHour: number; durationHours: number; label: string }>;
     startDate: string;
     endDate?: string;
     totalPricePaise: number;
@@ -630,6 +632,8 @@ export class BookingEngine {
       hours: booking.hours,
       startHour: booking.startHour,
       dailySlot: booking.dailySlot,
+      bookingMode: booking.bookingMode || "continuous",
+      splitSessions: Array.isArray(booking.splitSessions) ? booking.splitSessions : [],
       lockerLabel: booking.lockerLabel,
       startDate: booking.startDate,
       endDate: booking.endDate || booking.startDate,

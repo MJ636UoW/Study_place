@@ -187,31 +187,36 @@ function drawAlignment(
 function drawFormatBits(modules: boolean[][], isFunction: boolean[][], maskPattern: number) {
   const size = modules.length;
   const bits = computeFormatBits(maskPattern);
+  const getBit = (idx: number) => ((bits >>> idx) & 1) === 1;
 
-  for (let i = 0; i <= 5; i++) {
-    modules[8][i] = ((bits >>> i) & 1) === 1;
-    isFunction[8][i] = true;
+  // ISO/IEC 18004 Section 7.9: bit 14 is MSB, bit 0 is LSB.
+  // Copy 1: around top-left finder pattern
+  for (let c = 0; c <= 5; c++) {
+    modules[8][c] = getBit(14 - c);
+    isFunction[8][c] = true;
   }
-  modules[8][7] = ((bits >>> 6) & 1) === 1;
-  modules[8][8] = ((bits >>> 7) & 1) === 1;
-  modules[7][8] = ((bits >>> 8) & 1) === 1;
+  modules[8][7] = getBit(8);
   isFunction[8][7] = true;
+  modules[8][8] = getBit(7);
   isFunction[8][8] = true;
+  modules[7][8] = getBit(6);
   isFunction[7][8] = true;
-  for (let i = 9; i < 15; i++) {
-    modules[14 - i][8] = ((bits >>> i) & 1) === 1;
-    isFunction[14 - i][8] = true;
+  for (let r = 5; r >= 0; r--) {
+    modules[r][8] = getBit(r);
+    isFunction[r][8] = true;
   }
 
-  for (let i = 0; i < 8; i++) {
-    modules[size - 1 - i][8] = ((bits >>> i) & 1) === 1;
+  // Copy 2: bottom-left (bits 0..6 from bottom upward) and top-right (bits 7..14 from left rightward)
+  for (let i = 0; i < 7; i++) {
+    modules[size - 1 - i][8] = getBit(i);
     isFunction[size - 1 - i][8] = true;
   }
-  for (let i = 8; i < 15; i++) {
-    modules[8][size - 15 + i] = ((bits >>> i) & 1) === 1;
-    isFunction[8][size - 15 + i] = true;
+  for (let i = 0; i < 8; i++) {
+    modules[8][size - 8 + i] = getBit(7 + i);
+    isFunction[8][size - 8 + i] = true;
   }
-  // Dark module
+
+  // Always-dark module at (4*version + 9, 8) === (size - 8, 8)
   modules[size - 8][8] = true;
   isFunction[size - 8][8] = true;
 }

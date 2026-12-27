@@ -1,11 +1,22 @@
 import type { Transporter } from "nodemailer";
 import { AdminSettings } from "@/models/AdminSettings";
 import { describeQrPassValidity } from "@/lib/dateUtils";
+import { generateQrPngBuffer } from "@/lib/qr/qrPng";
+import { buildCanonicalQrVerifyUrl } from "@/lib/qr/qrToken";
+import { formatSplitSessionsSummary, type SplitSession } from "@/lib/booking/splitSessions";
+
+interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  cid?: string;
+}
 
 interface SendEmailParams {
   to: string;
   subject: string;
   html: string;
+  attachments?: EmailAttachment[];
 }
 
 async function getTransporter(): Promise<{ transporter: Transporter | null; senderEmail: string }> {
@@ -74,7 +85,7 @@ async function getTransporter(): Promise<{ transporter: Transporter | null; send
   return { transporter: null, senderEmail: "noreply@elitestudyzone.in" };
 }
 
-export async function sendEmail({ to, subject, html }: SendEmailParams): Promise<{ success: boolean; previewUrl?: string }> {
+export async function sendEmail({ to, subject, html, attachments }: SendEmailParams): Promise<{ success: boolean; previewUrl?: string }> {
   const { transporter: mailer, senderEmail } = await getTransporter();
 
   if (mailer) {
@@ -84,6 +95,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
         to,
         subject,
         html,
+        ...(attachments && attachments.length > 0 ? { attachments } : {}),
       });
       console.log("Email dispatched successfully to:", to, "MessageId:", info.messageId);
       return { success: true };
@@ -270,6 +282,7 @@ export async function sendBookingConfirmationEmail(params: {
   hours?: number;
   startHour?: number | null;
   dailySlot?: string;
+  splitSessions?: SplitSession[];
   qrGeneratedAt?: Date | string;
   amountRupees: string;
   doorPin?: string;
@@ -289,6 +302,7 @@ export async function sendBookingConfirmationEmail(params: {
     hours,
     startHour,
     dailySlot,
+    splitSessions,
     qrGeneratedAt,
     amountRupees,
     qrPassToken,
@@ -297,19 +311,55 @@ export async function sendBookingConfirmationEmail(params: {
   } = params;
 
   const slotDates = endDate && endDate !== startDate ? `${startDate} to ${endDate}` : startDate;
+  const splitSummary = Array.isArray(splitSessions) && splitSessions.length > 0
+    ? formatSplitSessionsSummary(splitSessions)
+    : "";
   const qrValidity = describeQrPassValidity({
     startDate,
     endDate,
     hours,
     startHour,
-    dailySlot,
+    dailySlot: splitSummary ? `Split: ${splitSummary}` : dailySlot,
     generatedAt: qrGeneratedAt,
   });
-  const qrImgSrc = qrImageUrlOverride
-    ? qrImageUrlOverride
-    : qrPassToken
-      ? `${siteUrl}/api/door/qr-image?token=${encodeURIComponent(qrPassToken)}`
-      : "";
+
+  // Always embed the exact QR PNG inline via CID so Gmail renders it reliably on desktop & mobile
+  // with zero broken links, while using the canonical /verify/ URL or FitFaat machine QR.
+  const qrCid = "esz-qr-pass@elitestudyzone.in";
+  const attachments: EmailAttachment[] = [];
+  let qrImgSrc = "";
+  const canonicalVerifyCode = qrPassToken || bookingRef;
+  const verifyPageUrl = buildCanonicalQrVerifyUrl(canonicalVerifyCode, siteUrl);
+
+  if (qrImageUrlOverride) {
+    qrImgSrc = qrImageUrlOverride;
+    try {
+      const imgRes = await fetch(qrImageUrlOverride, { cache: "no-store" });
+      if (imgRes.ok) {
+        const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+        if (imgBuf.length > 100) {
+          attachments.push({
+            filename: `${bookingRef}-door-qr.png`,
+            content: imgBuf,
+            contentType: "image/png",
+            cid: qrCid,
+          });
+          qrImgSrc = `cid:${qrCid}`;
+        }
+      }
+    } catch {
+      qrImgSrc = qrImageUrlOverride;
+    }
+  } else if (qrPassToken) {
+    const pngBuf = generateQrPngBuffer(buildCanonicalQrVerifyUrl(qrPassToken, siteUrl), 8);
+    attachments.push({
+      filename: `${bookingRef}-door-qr.png`,
+      content: pngBuf,
+      contentType: "image/png",
+      cid: qrCid,
+    });
+    qrImgSrc = `cid:${qrCid}`;
+  }
 
   const html = `
     <!DOCTYPE html>
@@ -365,7 +415,7 @@ export async function sendBookingConfirmationEmail(params: {
                 <div><strong style="color: #6ee7b7;">Total Validity Duration:</strong> ${qrValidity.durationLabel}</div>
               </div>
 
-              <a href="${siteUrl}/dashboard?tab=profile" style="display: inline-block; background-color: #10b981; color: #0f172a !important; padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none;">View QR Pass in My Profile &rarr;</a>
+              <a href="${verifyPageUrl}" style="display: inline-block; background-color: #10b981; color: #0f172a !important; padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none;">Verify Booking Online &rarr;</a>
               <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8;">To exit the study sanctuary, press the green push-to-exit button inside.</p>
             </div>
 
@@ -426,5 +476,6 @@ export async function sendBookingConfirmationEmail(params: {
     to,
     subject: `QR Door Scanner Activated: ${seatLabel} (${bookingRef}) - Elite Study Zone`,
     html,
+    attachments,
   });
 }

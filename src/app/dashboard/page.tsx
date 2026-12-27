@@ -923,7 +923,7 @@ export default function DashboardPage() {
                                   className="w-[76px] h-[76px] object-contain"
                                 />
                               ) : (
-                                <QrCodeSvg value={item.qrPassToken || ""} size={76} />
+                                <QrCodeSvg value={`https://elitestudyzone.in/verify/${encodeURIComponent(item.qrPassToken || "")}`} size={76} />
                               )}
                             </div>
                             <div className="text-[11px] font-sans text-charcoal-700 space-y-0.5 min-w-0">
@@ -1421,7 +1421,7 @@ export default function DashboardPage() {
                                 className="w-[104px] h-[104px] object-contain"
                               />
                             ) : (
-                              <QrCodeSvg value={resItem.qrPassToken || ""} size={104} />
+                              <QrCodeSvg value={`https://elitestudyzone.in/verify/${encodeURIComponent(resItem.qrPassToken || "")}`} size={104} />
                             )}
                           </div>
                           <div className="text-xs font-sans space-y-1 min-w-0">

@@ -1,5 +1,6 @@
 import { SEATS_FIXTURE_18, type SeatAvailability, type SeatStatus } from "@/lib/bookingAdapter";
 import { doDateAndTimeSlotsOverlap, normalizeSeatId, describeQrPassValidity } from "@/lib/dateUtils";
+import type { SplitSession } from "@/lib/booking/splitSessions";
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { Booking } from "@/models/Booking";
 import { BookingEngine } from "./bookingEngine";
@@ -10,6 +11,7 @@ export interface LiveAvailabilityQuery {
   hours?: number;
   startHour?: number | null;
   dailySlot?: string;
+  splitSessions?: SplitSession[];
   excludeBookingRef?: string;
 }
 
@@ -44,6 +46,7 @@ export async function getLiveSeatsAvailability(
     hours: query.hours,
     startHour: query.startHour,
     dailySlot: query.dailySlot,
+    splitSessions: query.splitSessions,
   };
 
   const conflicts = new Map<string, ConflictRecord>();
@@ -62,7 +65,7 @@ export async function getLiveSeatsAvailability(
         startDate: { $lte: endBound },
         endDate: { $gte: startBound },
       })
-        .select("bookingRef seatId startDate endDate hours startHour dailySlot status")
+        .select("bookingRef seatId startDate endDate hours startHour dailySlot splitSessions status")
         .lean();
 
       for (const doc of docs) {
@@ -75,6 +78,7 @@ export async function getLiveSeatsAvailability(
           hours: doc.hours,
           startHour: doc.startHour,
           dailySlot: doc.dailySlot,
+          splitSessions: doc.splitSessions,
         });
         if (!overlaps) continue;
 
@@ -118,6 +122,7 @@ export async function getLiveSeatsAvailability(
         hours: r.hours,
         startHour: r.startHour,
         dailySlot: r.dailySlot,
+        splitSessions: r.splitSessions,
       });
       if (!overlaps) continue;
 

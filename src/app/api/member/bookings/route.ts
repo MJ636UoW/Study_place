@@ -4,6 +4,27 @@ import { NotificationService } from "@/lib/notifications/notificationService";
 import { sendBookingConfirmationEmail } from "@/lib/mailer";
 import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 import { syncStudentWithFitFaat } from "@/lib/fitfaat";
+import { validateSplitSessions, type BookingMode, type SplitSession } from "@/lib/booking/splitSessions";
+
+// Simple per-seat in-process mutex to prevent concurrent double-booking race conditions
+const seatBookingLocks = new Map<string, Promise<unknown>>();
+async function withSeatLock<T>(seatKey: string, fn: () => Promise<T>): Promise<T> {
+  const prev = seatBookingLocks.get(seatKey) || Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((res) => {
+    release = res;
+  });
+  seatBookingLocks.set(seatKey, prev.then(() => next));
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (seatBookingLocks.get(seatKey) === next) {
+      seatBookingLocks.delete(seatKey);
+    }
+  }
+}
 import { bookingsFixture } from "@/fixtures";
 import { getIstDateAndHour, getIstNowDetails, normalizeSeatId } from "@/lib/dateUtils";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
@@ -275,28 +296,34 @@ export async function POST(req: NextRequest) {
 
     const bookingRef = booking.bookingRef || booking.id || `ESZ-${Date.now()}`;
     const bookingHours = Number(booking.hours || 2);
-    const requestedSeatNorm = normalizeSeatId(booking.seatId || "seat-04");
+    const bookingMode: BookingMode = booking.bookingMode === "split" ? "split" : "continuous";
+    let validatedSplitSessions: SplitSession[] = [];
+    let resolvedDailySlot = String(booking.dailySlot || "");
+    let resolvedStartHour = booking.startHour !== undefined && booking.startHour !== null ? Number(booking.startHour) : undefined;
 
-    // Prevent double-booking a workstation already confirmed or held for an overlapping date & time slot
-    const liveSeats = await getLiveSeatsAvailability({
-      startDate: bookingStartDate,
-      endDate: booking.endDate || bookingStartDate,
-      hours: bookingHours,
-      startHour: booking.startHour !== undefined ? Number(booking.startHour) : null,
-      dailySlot: booking.dailySlot || "",
-      excludeBookingRef: bookingRef,
-    });
-    const conflictSeat = liveSeats.find((s) => s.seat.id === requestedSeatNorm);
-    if (conflictSeat && (conflictSeat.status === "unavailable" || conflictSeat.status === "temporarily_held")) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "SEAT_FROZEN",
-          message: `${conflictSeat.seat.name} is already booked or held for this date & time slot (${conflictSeat.statusMessage || "frozen"}). Please select another open workstation or choose a different time slot.`,
-        },
-        { status: 409 }
-      );
+    if (bookingMode === "split") {
+      const splitCheck = validateSplitSessions({
+        sessions: Array.isArray(booking.splitSessions) ? booking.splitSessions : [],
+        expectedTotalHours: bookingHours,
+        isToday: bookingStartDate === todayStr,
+        currentHour,
+      });
+      if (!splitCheck.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "INVALID_SPLIT_SESSIONS",
+            message: splitCheck.error || "Invalid split session configuration.",
+          },
+          { status: 400 }
+        );
+      }
+      validatedSplitSessions = splitCheck.sessions;
+      resolvedStartHour = validatedSplitSessions[0].startHour;
+      resolvedDailySlot = `Split: ${splitCheck.summaryLabel}`;
     }
+
+    const requestedSeatNorm = normalizeSeatId(booking.seatId || "seat-04");
     const amountPaise = Math.round(parseFloat(booking.totalPriceRupees || "99") * 100);
     const qrPassToken = isPendingAdminApproval
       ? ""
@@ -308,26 +335,61 @@ export async function POST(req: NextRequest) {
           endDate: booking.endDate || bookingStartDate,
         });
 
-    // 1. Register into BookingEngine queue so the request appears in the Admin Portal under "Pending Intake"
-    BookingEngine.addPendingUtrBooking({
-      id: booking.id || bookingRef,
-      requestNumber: bookingRef,
-      userId: email || "student",
-      userName: name,
-      userEmail: email || "",
-      userPhone: phone,
-      seatId: booking.seatId || "desk-04",
-      seatLabel: booking.seatLabel || "Dedicated Workstation",
-      lockerLabel: booking.lockerLabel || "None",
-      planId: booking.tierName || "One Visit Plan",
-      hours: bookingHours,
-      startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
-      dailySlot: booking.dailySlot || "",
-      startDate: bookingStartDate,
-      endDate: booking.endDate || bookingStartDate,
-      totalPricePaise: amountPaise,
-      utrNumber: booking.utrNumber || "",
+    // Prevent concurrent double-booking for the same seat & overlapping date/session window
+    const lockResult = await withSeatLock(requestedSeatNorm, async () => {
+      const liveSeats = await getLiveSeatsAvailability({
+        startDate: bookingStartDate,
+        endDate: booking.endDate || bookingStartDate,
+        hours: bookingHours,
+        startHour: resolvedStartHour ?? null,
+        dailySlot: resolvedDailySlot,
+        splitSessions: validatedSplitSessions.length > 0 ? validatedSplitSessions : undefined,
+        excludeBookingRef: bookingRef,
+      });
+      const conflictSeat = liveSeats.find((s) => s.seat.id === requestedSeatNorm);
+      if (conflictSeat && (conflictSeat.status === "unavailable" || conflictSeat.status === "temporarily_held")) {
+        return {
+          conflict: true as const,
+          message: `${conflictSeat.seat.name} is already booked or held for one or more selected sessions (${conflictSeat.statusMessage || "frozen"}). Please select another open workstation or adjust your session times.`,
+        };
+      }
+
+      // 1. Register into BookingEngine queue atomically inside the seat lock
+      BookingEngine.addPendingUtrBooking({
+        id: booking.id || bookingRef,
+        requestNumber: bookingRef,
+        userId: email || "student",
+        userName: name,
+        userEmail: email || "",
+        userPhone: phone,
+        seatId: booking.seatId || "desk-04",
+        seatLabel: booking.seatLabel || "Dedicated Workstation",
+        lockerLabel: booking.lockerLabel || "None",
+        planId: booking.tierName || "One Visit Plan",
+        hours: bookingHours,
+        startHour: resolvedStartHour,
+        dailySlot: resolvedDailySlot,
+        bookingMode,
+        splitSessions: validatedSplitSessions,
+        startDate: bookingStartDate,
+        endDate: booking.endDate || bookingStartDate,
+        totalPricePaise: amountPaise,
+        utrNumber: booking.utrNumber || "",
+      });
+
+      return { conflict: false as const };
     });
+
+    if (lockResult.conflict) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "SEAT_FROZEN",
+          message: lockResult.message,
+        },
+        { status: 409 }
+      );
+    }
 
     // Persist booking record directly in MongoDB dataset immediately
     let existingFitFaatUserId = "";
@@ -350,8 +412,10 @@ export async function POST(req: NextRequest) {
             lockerLabel: booking.lockerLabel || "None",
             tierName: booking.tierName || "One Visit Plan",
             hours: bookingHours,
-            startHour: booking.startHour !== undefined ? Number(booking.startHour) : null,
-            dailySlot: booking.dailySlot || "",
+            startHour: resolvedStartHour ?? null,
+            dailySlot: resolvedDailySlot,
+            bookingMode,
+            splitSessions: validatedSplitSessions,
             startDate: new Date(bookingStartDate),
             endDate: new Date(booking.endDate || bookingStartDate),
             status: isPendingAdminApproval ? "pending" : "confirmed",
@@ -461,8 +525,9 @@ export async function POST(req: NextRequest) {
         startDate: bookingStartDate,
         endDate: booking.endDate,
         hours: bookingHours,
-        startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
-        dailySlot: booking.dailySlot || "",
+        startHour: resolvedStartHour,
+        dailySlot: resolvedDailySlot,
+        splitSessions: validatedSplitSessions.length > 0 ? validatedSplitSessions : undefined,
         qrGeneratedAt,
         amountRupees: booking.totalPriceRupees || "99.00",
         doorPin,
@@ -483,8 +548,9 @@ export async function POST(req: NextRequest) {
         startDate: bookingStartDate,
         endDate: booking.endDate || bookingStartDate,
         hours: bookingHours,
-        startHour: booking.startHour !== undefined ? Number(booking.startHour) : undefined,
-        dailySlot: booking.dailySlot || "",
+        startHour: resolvedStartHour,
+        dailySlot: resolvedDailySlot,
+        splitSessions: validatedSplitSessions.length > 0 ? validatedSplitSessions : undefined,
         qrGeneratedAt,
         amountRupees: String(booking.totalPriceRupees || "99.00"),
       }).catch((e) => console.warn("[WhatsApp] Booking pass dispatch error:", e));

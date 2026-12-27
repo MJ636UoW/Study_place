@@ -34,6 +34,7 @@ export interface AvailabilityQuery {
   hours?: number;
   startHour?: number | null;
   dailySlot?: string;
+  splitSessions?: Array<{ startHour: number; endHour: number; durationHours: number; label: string }>;
   zoneFilter?: string;
 }
 
@@ -467,6 +468,9 @@ export class FixtureBookingAdapter implements BookingDataAdapter {
           params.set("startHour", String(query.startHour));
         }
         if (query.dailySlot) params.set("dailySlot", query.dailySlot);
+        if (query.splitSessions && query.splitSessions.length > 0) {
+          params.set("splitSessions", JSON.stringify(query.splitSessions));
+        }
 
         const res = await fetch(`/api/seats/availability?${params.toString()}`, {
           cache: "no-store",

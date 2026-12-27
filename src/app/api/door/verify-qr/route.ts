@@ -138,6 +138,9 @@ async function verifyCustomerPass(rawQr: string) {
     hours?: number;
     startHour?: number | null;
     dailySlot?: string;
+    bookingMode?: "continuous" | "split";
+    splitSessions?: Array<{ startHour: number; endHour: number; durationHours: number; label: string }>;
+    lockerLabel?: string;
     status: string;
     fitfaatUserId?: string;
   } | null = null;
@@ -170,6 +173,9 @@ async function verifyCustomerPass(rawQr: string) {
         hours: doc.hours,
         startHour: doc.startHour,
         dailySlot: doc.dailySlot,
+        bookingMode: doc.bookingMode,
+        splitSessions: doc.splitSessions,
+        lockerLabel: doc.lockerLabel,
         status: doc.status,
         fitfaatUserId: doc.fitfaatUserId,
       };
@@ -196,6 +202,9 @@ async function verifyCustomerPass(rawQr: string) {
         hours: reqMatch.hours,
         startHour: reqMatch.startHour,
         dailySlot: reqMatch.dailySlot,
+        bookingMode: reqMatch.bookingMode,
+        splitSessions: reqMatch.splitSessions,
+        lockerLabel: reqMatch.lockerLabel,
         status: reqMatch.status === "approved" ? "confirmed" : reqMatch.status,
         fitfaatUserId: reqMatch.fitfaatUserId,
       };
@@ -254,6 +263,7 @@ async function verifyCustomerPass(rawQr: string) {
     hours: matchedBooking.hours,
     startHour: matchedBooking.startHour,
     dailySlot: matchedBooking.dailySlot,
+    splitSessions: matchedBooking.splitSessions,
   });
 
   if (!windowCheck.isActiveNow) {
@@ -264,6 +274,12 @@ async function verifyCustomerPass(rawQr: string) {
         unlocked: false,
         error: "OUTSIDE_TIME_WINDOW",
         windowStatus: windowCheck,
+        customerName: matchedBooking.userName,
+        bookingRef: matchedBooking.bookingRef,
+        seatLabel: matchedBooking.seatLabel,
+        lockerLabel: matchedBooking.lockerLabel || "None",
+        splitSessions: matchedBooking.splitSessions || [],
+        dailySlot: matchedBooking.dailySlot || "",
         message: `Access Denied: ${windowCheck.reason}`,
       },
     };
@@ -327,6 +343,9 @@ async function verifyCustomerPass(rawQr: string) {
       customerName: matchedBooking.userName,
       bookingRef: matchedBooking.bookingRef,
       seatLabel: matchedBooking.seatLabel,
+      lockerLabel: matchedBooking.lockerLabel || "None",
+      dailySlot: matchedBooking.dailySlot || "",
+      splitSessions: matchedBooking.splitSessions || [],
       windowLabel: windowCheck.windowLabel,
       message: `Door Unlocked for ${matchedBooking.userName} (${matchedBooking.seatLabel}) • Valid ${windowCheck.windowLabel}`,
     },

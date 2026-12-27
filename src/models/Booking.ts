@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import type { BookingMode, SplitSession } from "@/lib/booking/splitSessions";
 
 export interface IBooking extends Document {
   bookingRef: string;
@@ -13,6 +14,8 @@ export interface IBooking extends Document {
   hours: number;
   startHour?: number;
   dailySlot?: string;
+  bookingMode?: BookingMode;
+  splitSessions?: SplitSession[];
   startDate: Date;
   endDate: Date;
   status: "confirmed" | "pending" | "cancelled";
@@ -48,6 +51,18 @@ const BookingSchema: Schema<IBooking> = new Schema(
     hours: { type: Number, default: 1 },
     startHour: { type: Number, default: null },
     dailySlot: { type: String, default: "" },
+    bookingMode: { type: String, enum: ["continuous", "split"], default: "continuous" },
+    splitSessions: {
+      type: [
+        {
+          startHour: { type: Number, required: true },
+          endHour: { type: Number, required: true },
+          durationHours: { type: Number, required: true },
+          label: { type: String, default: "" },
+        },
+      ],
+      default: [],
+    },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     status: { type: String, enum: ["confirmed", "pending", "cancelled"], default: "confirmed" },

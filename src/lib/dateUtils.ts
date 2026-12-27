@@ -176,28 +176,41 @@ export function normalizeSeatId(raw: string): string {
   return s;
 }
 
+import {
+  doHourIntervalSetsOverlap,
+  formatSplitSessionsSummary,
+  type SplitSession,
+} from "./booking/splitSessions";
+
 export interface SlotBounds {
   startDate: string;
   endDate?: string;
   hours?: number;
   startHour?: number | null;
   dailySlot?: string;
+  splitSessions?: SplitSession[];
 }
 
-function getDailyHourInterval(slot: SlotBounds): { start: number; end: number } {
+function getDailyHourIntervals(slot: SlotBounds): Array<{ startHour: number; endHour: number }> {
+  if (Array.isArray(slot.splitSessions) && slot.splitSessions.length > 0) {
+    return slot.splitSessions
+      .filter((s) => Number.isFinite(s.startHour) && Number.isFinite(s.endHour) && s.endHour > s.startHour)
+      .map((s) => ({ startHour: s.startHour, endHour: s.endHour }));
+  }
   const hrs = Number(slot.hours || 0);
   const sHour = resolveStartHour(slot.startHour, slot.dailySlot);
   if (sHour !== null && hrs > 0 && hrs < 15) {
-    return { start: sHour, end: Math.min(23, sHour + hrs) };
+    return [{ startHour: sHour, endHour: Math.min(23, sHour + hrs) }];
   }
   if (sHour !== null && hrs === 0) {
-    return { start: sHour, end: Math.min(23, sHour + 2) };
+    return [{ startHour: sHour, endHour: Math.min(23, sHour + 2) }];
   }
-  return { start: 7, end: 23 };
+  return [{ startHour: 7, endHour: 23 }];
 }
 
 /**
  * Checks whether two bookings overlap BOTH on calendar date range AND daily study hours (IST).
+ * Supports both continuous bookings and split sessions (gaps between sessions do NOT conflict).
  * Adjacent slots like 10:00-12:00 and 12:00-14:00 do NOT conflict; overlapping hours DO conflict.
  */
 export function doDateAndTimeSlotsOverlap(a: SlotBounds, b: SlotBounds): boolean {
@@ -210,9 +223,7 @@ export function doDateAndTimeSlotsOverlap(a: SlotBounds, b: SlotBounds): boolean
     return false;
   }
 
-  const intA = getDailyHourInterval(a);
-  const intB = getDailyHourInterval(b);
-  return intA.start < intB.end && intB.start < intA.end;
+  return doHourIntervalSetsOverlap(getDailyHourIntervals(a), getDailyHourIntervals(b));
 }
 
 /**
@@ -436,10 +447,69 @@ export function evaluateBookingTimeWindow(booking: {
   hours?: number;
   startHour?: number | null;
   dailySlot?: string;
+  splitSessions?: SplitSession[];
 }): BookingTimeWindowStatus {
   const startYmd = (booking.startDate || "").slice(0, 10);
   const endYmd = ((booking.endDate || booking.startDate) || "").slice(0, 10);
   const { todayStr, totalMinutes } = getIstNowDetails();
+
+  const validSplits =
+    Array.isArray(booking.splitSessions) && booking.splitSessions.length > 0
+      ? [...booking.splitSessions].sort((x, y) => x.startHour - y.startHour)
+      : null;
+
+  if (validSplits) {
+    const summary = formatSplitSessionsSummary(validSplits);
+    const windowLabel = `${startYmd} • Split: ${summary}`;
+
+    if (todayStr < startYmd) {
+      return {
+        isActiveNow: false,
+        status: "upcoming",
+        windowLabel,
+        reason: `QR scanner unlocks on ${startYmd} at ${formatHour12(validSplits[0].startHour)}.`,
+      };
+    }
+
+    if (todayStr > endYmd) {
+      return {
+        isActiveNow: false,
+        status: "expired",
+        windowLabel,
+        reason: `Your booking window ended on ${endYmd}. Please book a new slot to re-enable QR door access.`,
+      };
+    }
+
+    for (const seg of validSplits) {
+      const sMin = seg.startHour * 60 - 15;
+      const eMin = seg.endHour * 60 + 15;
+      if (totalMinutes >= sMin && totalMinutes <= eMin) {
+        return {
+          isActiveNow: true,
+          status: "active",
+          windowLabel: `${startYmd} • ${formatHour12(seg.startHour)} – ${formatHour12(seg.endHour)}`,
+          reason: `Active now (${formatHour12(seg.startHour)} – ${formatHour12(seg.endHour)} IST).`,
+        };
+      }
+    }
+
+    const nextSeg = validSplits.find((seg) => totalMinutes < seg.startHour * 60 - 15);
+    if (nextSeg) {
+      return {
+        isActiveNow: false,
+        status: "upcoming",
+        windowLabel,
+        reason: `Next split session activates 15 mins before ${formatHour12(nextSeg.startHour)} – ${formatHour12(nextSeg.endHour)} IST.`,
+      };
+    }
+
+    return {
+      isActiveNow: false,
+      status: "expired",
+      windowLabel,
+      reason: `All of today's split sessions (${summary} IST) have ended.`,
+    };
+  }
 
   const hours = Number(booking.hours || 0);
   const startH = resolveStartHour(booking.startHour, booking.dailySlot);
