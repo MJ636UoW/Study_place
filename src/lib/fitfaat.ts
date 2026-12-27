@@ -221,7 +221,11 @@ export async function resolveFitFaatIds(options: {
     hourList[0];
 
   const defaultHourIdByMembership = (): number => {
-    if (membershipId === 14394) return targetHours >= 15 ? 9 : 7; // Monthly Plan (15h=9, 2h=7)
+    if (membershipId === 14394) {
+      if (targetHours >= 15) return 9; // Monthly 15 hour
+      if (targetHours >= 10) return 10; // Monthly Quick focus 10 hr
+      return 7; // Monthly Quick Focus 2 hr
+    }
     if (membershipId === 14395) return 6; // Weekly Plan (2h=6)
     if (membershipId === 14397) return 8; // Weekend Plan (2h=8)
     if (targetHours >= 15) return 5;
