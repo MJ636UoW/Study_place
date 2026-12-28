@@ -178,8 +178,11 @@ function BookContent() {
     });
   }, [canSplitBooking, bookingMode, splitSessionInputs, dailyHours, isSelectedDateToday, istInfo.currentHour]);
 
-  const activeSplitSessions =
-    canSplitBooking && bookingMode === "split" && splitValidation?.valid ? splitValidation.sessions : [];
+  const activeSplitSessions = useMemo(
+    () => (canSplitBooking && bookingMode === "split" && splitValidation?.valid ? splitValidation.sessions : []),
+    [canSplitBooking, bookingMode, splitValidation]
+  );
+  const activeSplitKey = useMemo(() => JSON.stringify(activeSplitSessions), [activeSplitSessions]);
 
   const timeSlotLabel =
     canSplitBooking && bookingMode === "split" && splitValidation?.summaryLabel
@@ -437,7 +440,7 @@ function BookContent() {
       window.removeEventListener("focus", handleFocusRefresh);
       document.removeEventListener("visibilitychange", handleFocusRefresh);
     };
-  }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours, timeSlotLabel, activeSplitSessions]);
+  }, [startDate, calculatedEndDate, durationTypeForEngine, startHour, dailyHours, timeSlotLabel, activeSplitKey]);
 
   // Handle seat selection + real-time FitFaat availability check
   const handleSelectSeat = (seat: Seat) => {

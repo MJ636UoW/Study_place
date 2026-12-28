@@ -113,6 +113,20 @@ export default function AdminPage() {
     status: "active" | "completed";
     source: string;
   }>>([]);
+  const [changeRequests, setChangeRequests] = useState<Array<{
+    requestId: string;
+    bookingRef: string;
+    userEmail: string;
+    userName: string;
+    type: "SLOT_CHANGE" | "EXTENSION" | "CANCELLATION";
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    reason: string;
+    additionalHours?: number;
+    adminNote?: string;
+    createdAt: string;
+    currentSchedule?: { startDate?: string; endDate?: string; dailySlot?: string; hours?: number };
+    proposedSchedule?: { startDate?: string; endDate?: string; dailySlot?: string; hours?: number };
+  }>>([]);
   const [selectedDate, setSelectedDate] = useState(todayIst);
   const [reservedSeats, setReservedSeats] = useState(AdminService.getReservedSeatsForDate(todayIst));
   const [upcomingEndings, setUpcomingEndings] = useState(AdminService.getUpcomingEndings(7, todayIst));
@@ -510,7 +524,7 @@ export default function AdminPage() {
 
   const fetchServerRequests = async () => {
     try {
-      const res = await fetch("/api/admin/requests");
+      const res = await fetch("/api/admin/requests", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (data?.success) {
@@ -519,6 +533,7 @@ export default function AdminPage() {
         if (data.exceptions) setExceptions(data.exceptions);
         if (Array.isArray(data.confirmedBookings)) setConfirmedBookings(data.confirmedBookings);
         if (Array.isArray(data.studySessions)) setStudySessions(data.studySessions);
+        if (Array.isArray(data.changeRequests)) setChangeRequests(data.changeRequests);
       }
     } catch {
       // Fallback to local state if network request fails
@@ -527,6 +542,12 @@ export default function AdminPage() {
 
   useEffect(() => {
     fetchServerRequests();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchServerRequests();
+      }
+    }, 20000);
+    return () => clearInterval(interval);
   }, []);
 
   const refreshAllState = () => {
@@ -1479,6 +1500,7 @@ export default function AdminPage() {
                       <th className="p-3">Plan &amp; Daily Timing</th>
                       <th className="p-3">Dates</th>
                       <th className="p-3">Door QR / FitFaat eSSL</th>
+                      <th className="p-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ivory-200 font-mono text-xs text-charcoal-800">
@@ -1523,10 +1545,133 @@ export default function AdminPage() {
                             <span className="text-charcoal-600 break-all">{b.qrPassToken || b.doorPin || b.bookingRef}</span>
                           )}
                         </td>
+                        <td className="p-3 text-right space-x-1 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await fetch("/api/admin/bookings", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ action: "reissue-qr", bookingRef: b.bookingRef }),
+                              });
+                              const j = await r.json().catch(() => null);
+                              showToast(r.ok ? `QR reissued for ${b.bookingRef}` : j?.error || "Reissue failed");
+                              fetchServerRequests();
+                            }}
+                            className="px-2 py-1 text-[10px] font-mono uppercase font-bold bg-white border border-forest-700 text-forest-800 rounded hover:bg-forest-50"
+                          >
+                            Reissue QR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await fetch("/api/admin/bookings", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ action: "cancel-booking", bookingRef: b.bookingRef, reason: "Cancelled by admin" }),
+                              });
+                              const j = await r.json().catch(() => null);
+                              showToast(r.ok ? `Cancelled ${b.bookingRef} & revoked QR` : j?.error || "Cancel failed");
+                              fetchServerRequests();
+                            }}
+                            className="px-2 py-1 text-[10px] font-mono uppercase font-bold bg-rose-50 border border-rose-300 text-rose-800 rounded hover:bg-rose-100"
+                          >
+                            Cancel &amp; Revoke QR
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </div>
+
+          {/* Customer Slot Change / Extension / Cancellation Requests */}
+          <div className="p-6 border border-ivory-300 bg-white shadow-editorial space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-ivory-200 gap-2">
+              <div>
+                <h2 className="font-serif text-2xl text-charcoal-900">
+                  Change, Extension &amp; Cancellation Requests
+                </h2>
+                <p className="text-xs text-charcoal-600">
+                  Confirmed bookings stay unchanged until you approve or reject each request.
+                </p>
+              </div>
+              <span className="px-3 py-1 bg-amber-50 border border-amber-200 text-amber-900 font-mono text-xs font-bold rounded">
+                Pending: {changeRequests.filter((r) => r.status === "PENDING").length}
+              </span>
+            </div>
+            {changeRequests.length === 0 ? (
+              <p className="text-xs font-mono text-charcoal-500">No change, extension, or cancellation requests yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {changeRequests.map((req) => (
+                  <div
+                    key={req.requestId}
+                    className="p-4 border border-ivory-300 bg-ivory-50/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 text-xs font-sans">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-charcoal-900">{req.requestId}</span>
+                        <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-slate-200 text-slate-900">
+                          {req.type.replace("_", " ")}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${
+                            req.status === "APPROVED"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                              : req.status === "REJECTED"
+                                ? "bg-rose-50 text-rose-800 border-rose-300"
+                                : "bg-amber-50 text-amber-800 border-amber-300"
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                      </div>
+                      <div className="text-charcoal-800">
+                        <strong>{req.userName}</strong> ({req.userEmail}) &bull; Booking <strong>{req.bookingRef}</strong>
+                      </div>
+                      {req.reason && <div className="text-charcoal-600">Reason: {req.reason}</div>}
+                    </div>
+                    {req.status === "PENDING" && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await fetch("/api/admin/change-requests", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ requestId: req.requestId, decision: "APPROVED", staffId }),
+                            });
+                            const j = await r.json().catch(() => null);
+                            showToast(r.ok ? `Approved ${req.requestId}` : j?.error || "Approval failed");
+                            fetchServerRequests();
+                          }}
+                          className="px-3 py-1.5 text-xs font-mono uppercase font-bold bg-forest-800 text-white rounded-lg hover:bg-forest-700"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await fetch("/api/admin/change-requests", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ requestId: req.requestId, decision: "REJECTED", staffId }),
+                            });
+                            const j = await r.json().catch(() => null);
+                            showToast(r.ok ? `Rejected ${req.requestId}` : j?.error || "Rejection failed");
+                            fetchServerRequests();
+                          }}
+                          className="px-3 py-1.5 text-xs font-mono uppercase font-bold bg-rose-50 border border-rose-300 text-rose-800 rounded-lg hover:bg-rose-100"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

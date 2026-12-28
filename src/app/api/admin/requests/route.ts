@@ -5,6 +5,7 @@ import { dispatchApprovalSideEffects, markMongoBookingCancelled } from "@/lib/bo
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { Booking } from "@/models/Booking";
 import { getAllSessionsForAdmin } from "@/lib/sessions/studySessionService";
+import { listChangeRequests } from "@/lib/booking/changeRequests";
 
 function isAuthorizedAdmin(request: NextRequest): boolean {
   if (AdminService.verifyAdminAuth(request.headers)) return true;
@@ -132,6 +133,8 @@ export async function GET(request: NextRequest) {
   }
 
   const studySessions = await getAllSessionsForAdmin(100);
+  const changeRequests = await listChangeRequests();
+  const auditLogs = AdminService.getAuditHistory(100);
 
   return NextResponse.json({
     success: true,
@@ -140,6 +143,8 @@ export async function GET(request: NextRequest) {
     exceptions,
     confirmedBookings,
     studySessions,
+    changeRequests,
+    auditLogs,
   });
 }
 

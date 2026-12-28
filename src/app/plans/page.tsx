@@ -52,7 +52,7 @@ export default async function PlansPage() {
             </p>
           </div>
           <div className="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
             <span>Registration Fee: ₹0 for One Visit &bull; +₹{oneTimeRegistrationFee} for Weekly/Monthly/Weekend</span>
           </div>
         </div>

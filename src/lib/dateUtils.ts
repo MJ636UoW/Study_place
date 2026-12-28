@@ -481,9 +481,10 @@ export function evaluateBookingTimeWindow(booking: {
     }
 
     for (const seg of validSplits) {
-      const sMin = seg.startHour * 60 - 15;
-      const eMin = seg.endHour * 60 + 15;
-      if (totalMinutes >= sMin && totalMinutes <= eMin) {
+      // Strict half-open interval [start, end) in IST: gap minutes are ALWAYS denied
+      const sMin = seg.startHour * 60;
+      const eMin = seg.endHour * 60;
+      if (totalMinutes >= sMin && totalMinutes < eMin) {
         return {
           isActiveNow: true,
           status: "active",
@@ -493,13 +494,13 @@ export function evaluateBookingTimeWindow(booking: {
       }
     }
 
-    const nextSeg = validSplits.find((seg) => totalMinutes < seg.startHour * 60 - 15);
+    const nextSeg = validSplits.find((seg) => totalMinutes < seg.startHour * 60);
     if (nextSeg) {
       return {
         isActiveNow: false,
         status: "upcoming",
         windowLabel,
-        reason: `Next split session activates 15 mins before ${formatHour12(nextSeg.startHour)} – ${formatHour12(nextSeg.endHour)} IST.`,
+        reason: `Access denied outside approved split sessions. Next session starts at ${formatHour12(nextSeg.startHour)} IST (${formatHour12(nextSeg.startHour)} – ${formatHour12(nextSeg.endHour)}).`,
       };
     }
 
@@ -542,22 +543,24 @@ export function evaluateBookingTimeWindow(booking: {
   }
 
   if (startH !== null && endH !== null && ((hours > 0 && hours < 24) || startYmd === endYmd)) {
-    const startMin = startH * 60 - 15; // 15-min check-in grace
-    const endMin = endH * 60 + 15; // 15-min checkout grace
+    // Strict half-open interval [start, end) in Asia/Kolkata:
+    // e.g. 10:00 AM – 08:00 PM allows 10:00 AM..07:59 PM and denies 09:59 AM & 08:00 PM.
+    const startMin = startH * 60;
+    const endMin = endH * 60;
     if (totalMinutes < startMin) {
       return {
         isActiveNow: false,
         status: "upcoming",
         windowLabel,
-        reason: `QR scanner activates 15 mins before your slot (${formatHour12(startH)} – ${formatHour12(endH)} IST).`,
+        reason: `Access denied before your approved start time (${formatHour12(startH)} – ${formatHour12(endH)} IST).`,
       };
     }
-    if (totalMinutes > endMin) {
+    if (totalMinutes >= endMin) {
       return {
         isActiveNow: false,
         status: "expired",
         windowLabel,
-        reason: `Today's ${formatHour12(startH)} – ${formatHour12(endH)} IST slot has ended.`,
+        reason: `Access denied: your approved slot (${formatHour12(startH)} – ${formatHour12(endH)} IST) has ended.`,
       };
     }
   }

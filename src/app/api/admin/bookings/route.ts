@@ -256,6 +256,101 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (action === "cancel-booking") {
+      const { bookingRef, reason = "Cancelled by administrator" } = body;
+      if (!bookingRef) {
+        return NextResponse.json({ success: false, error: "bookingRef is required." }, { status: 400 });
+      }
+      const mem = BookingEngine.getAllRequests().find(
+        (r: any) => r.requestNumber === bookingRef || r.id === bookingRef
+      ) as any;
+      if (mem) {
+        mem.status = "cancelled";
+        mem.updatedAt = new Date().toISOString();
+      }
+      if (await isMongoAvailable()) {
+        await Booking.findOneAndUpdate({ bookingRef }, { $set: { status: "cancelled" } });
+      }
+      AdminService.logAuditEvent({
+        actorId: staffId,
+        staffName: staffId,
+        action: "BOOKING_CANCELLED",
+        resourceType: "seat_allocation",
+        resourceId: bookingRef,
+        details: { bookingRef, qrRevoked: true },
+        reason,
+      });
+      return NextResponse.json({
+        success: true,
+        bookingRef,
+        status: "cancelled",
+        message: `Booking ${bookingRef} cancelled and QR access immediately revoked.`,
+      });
+    }
+
+    if (action === "reissue-qr") {
+      const { bookingRef } = body;
+      if (!bookingRef) {
+        return NextResponse.json({ success: false, error: "bookingRef is required." }, { status: 400 });
+      }
+      let target: any = BookingEngine.getAllRequests().find(
+        (r: any) => r.requestNumber === bookingRef || r.id === bookingRef
+      );
+      if (!target && (await isMongoAvailable())) {
+        const doc = await Booking.findOne({ bookingRef }).lean();
+        if (doc) {
+          target = {
+            requestNumber: doc.bookingRef,
+            userEmail: doc.userEmail,
+            seatId: doc.seatId,
+            startDate: new Date(doc.startDate).toISOString().slice(0, 10),
+            endDate: new Date(doc.endDate).toISOString().slice(0, 10),
+            status: doc.status === "confirmed" ? "approved" : doc.status,
+            fitfaatCodeEssl: doc.fitfaatCodeEssl,
+            fitfaatQrUrl: doc.fitfaatQrUrl,
+            doorPin: doc.doorPin,
+          };
+        }
+      }
+      if (!target) {
+        return NextResponse.json({ success: false, error: "Booking not found." }, { status: 404 });
+      }
+      if (target.status === "cancelled" || target.status === "rejected") {
+        return NextResponse.json({ success: false, error: "Cannot reissue QR for a cancelled booking." }, { status: 400 });
+      }
+      const qrPassToken = generateCustomerQrToken({
+        bookingRef,
+        userEmail: target.userEmail || target.userId || "",
+        seatId: target.seatId,
+        startDate: String(target.startDate || "").slice(0, 10),
+        endDate: String(target.endDate || target.startDate || "").slice(0, 10),
+      });
+      BookingEngine.markRequestApprovedMetadata(bookingRef, {
+        qrPassToken,
+        fitfaatCodeEssl: target.fitfaatCodeEssl || "",
+        fitfaatQrUrl: target.fitfaatQrUrl || "",
+        doorPin: target.doorPin || "",
+      });
+      if (await isMongoAvailable()) {
+        await Booking.findOneAndUpdate({ bookingRef }, { $set: { qrPassToken } });
+      }
+      AdminService.logAuditEvent({
+        actorId: staffId,
+        staffName: staffId,
+        action: "QR_REISSUED",
+        resourceType: "seat_allocation",
+        resourceId: bookingRef,
+        details: { bookingRef, qrPassToken },
+      });
+      return NextResponse.json({
+        success: true,
+        bookingRef,
+        qrPassToken,
+        fitfaatCodeEssl: target.fitfaatCodeEssl || "",
+        fitfaatQrUrl: target.fitfaatQrUrl || "",
+      });
+    }
+
     return NextResponse.json(
       { success: false, error: "INVALID_ACTION", message: `Unknown action: ${action}` },
       { status: 400 }

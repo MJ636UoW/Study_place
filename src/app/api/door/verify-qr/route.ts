@@ -224,13 +224,16 @@ async function verifyCustomerPass(rawQr: string) {
   }
 
   if (matchedBooking.status !== "confirmed") {
+    const isCancelled = matchedBooking.status === "cancelled" || matchedBooking.status === "rejected";
     return {
       status: 403,
       body: {
         success: false,
         unlocked: false,
-        error: "PAYMENT_NOT_CONFIRMED",
-        message: "Access Denied: Booking payment is not confirmed or has been cancelled.",
+        error: isCancelled ? "BOOKING_CANCELLED" : "PAYMENT_NOT_CONFIRMED",
+        message: isCancelled
+          ? "ACCESS DENIED – BOOKING CANCELLED."
+          : "Access Denied: Booking payment is not confirmed.",
       },
     };
   }
