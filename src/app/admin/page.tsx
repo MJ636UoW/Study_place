@@ -127,6 +127,25 @@ export default function AdminPage() {
     currentSchedule?: { startDate?: string; endDate?: string; dailySlot?: string; hours?: number };
     proposedSchedule?: { startDate?: string; endDate?: string; dailySlot?: string; hours?: number };
   }>>([]);
+  const [registeredMembers, setRegisteredMembers] = useState<Array<{
+    memberId: string;
+    name: string;
+    email: string;
+    phone: string;
+    registeredAt: string;
+    plan: string;
+    membershipStatus: string;
+    paymentStatus: string;
+    bookingStatus: string;
+    bookingRef: string;
+    qrStatus: string;
+    fitfaatCodeEssl: string;
+  }>>([]);
+  const [membersSearch, setMembersSearch] = useState("");
+  const [membersStatusFilter, setMembersStatusFilter] = useState("all");
+  const [membersSort, setMembersSort] = useState("newest");
+  const [membersMongoConnected, setMembersMongoConnected] = useState<boolean | null>(null);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(false);
   const [selectedDate, setSelectedDate] = useState(todayIst);
   const [reservedSeats, setReservedSeats] = useState(AdminService.getReservedSeatsForDate(todayIst));
   const [upcomingEndings, setUpcomingEndings] = useState(AdminService.getUpcomingEndings(7, todayIst));
@@ -522,6 +541,25 @@ export default function AdminPage() {
     setTimeout(() => setStatusMessage(null), 4000);
   };
 
+  const fetchServerMembers = async () => {
+    setIsLoadingMembers(true);
+    try {
+      const res = await fetch("/api/admin/members?pageSize=200", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.members)) {
+        setRegisteredMembers(data.members);
+        if (typeof data.mongoConnected === "boolean") {
+          setMembersMongoConnected(data.mongoConnected);
+        }
+      }
+    } catch {
+      // Preserve last fetched members list on transient error
+    } finally {
+      setIsLoadingMembers(false);
+    }
+  };
+
   const fetchServerRequests = async () => {
     try {
       const res = await fetch("/api/admin/requests", { cache: "no-store" });
@@ -538,6 +576,7 @@ export default function AdminPage() {
     } catch {
       // Fallback to local state if network request fails
     }
+    fetchServerMembers();
   };
 
   useEffect(() => {
@@ -891,7 +930,7 @@ export default function AdminPage() {
         {[
           { id: "pending", label: "Pending Intake", count: pendingRequests.length },
           { id: "holds", label: "Expiring Holds", count: expiringHolds.length },
-          { id: "attendance", label: "Bookings, Slots & Sessions", count: confirmedBookings.length + studySessions.length },
+          { id: "attendance", label: "Members, Bookings & Sessions", count: registeredMembers.length + confirmedBookings.length + studySessions.length },
           { id: "keypad", label: "QR Door Security", count: qrDoorLogs.length },
           { id: "endings", label: "Upcoming Expirations", count: upcomingEndings.length },
           { id: "exceptions", label: "Payment Exceptions", count: exceptions.totalExceptionsCount },
@@ -1466,6 +1505,141 @@ export default function AdminPage() {
       {/* QUEUE 3: CONFIRMED BOOKINGS, HOURLY/DAILY SLOTS & LOGIN/LOGOUT SESSIONS */}
       {activeQueue === "attendance" && (
         <div className="space-y-6">
+          {/* ALL Registered Members (MongoDB + Live Server Store, Zero Dummy Data) */}
+          <div className="p-6 border border-ivory-300 bg-white shadow-editorial space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-ivory-200 gap-3">
+              <div>
+                <h2 className="font-serif text-2xl text-charcoal-900">
+                  Registered Members ({registeredMembers.length})
+                </h2>
+                <p className="text-xs text-charcoal-600">
+                  Live member records from the server database including newly registered users awaiting payment. Auto-refreshes every 20s.
+                  {membersMongoConnected === false && (
+                    <span className="ml-2 text-amber-700 font-semibold">(MongoDB Atlas IP pending — showing live server store)</span>
+                  )}
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" isLoading={isLoadingMembers} onClick={fetchServerMembers}>
+                Refresh Members
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+              <input
+                type="text"
+                placeholder="Search name, email, mobile, ID..."
+                value={membersSearch}
+                onChange={(e) => setMembersSearch(e.target.value)}
+                className="px-3 py-2 border border-ivory-300 rounded-lg bg-ivory-50 text-charcoal-900"
+              />
+              <select
+                value={membersStatusFilter}
+                onChange={(e) => setMembersStatusFilter(e.target.value)}
+                className="px-3 py-2 border border-ivory-300 rounded-lg bg-ivory-50 text-charcoal-900"
+              >
+                <option value="all">All Statuses</option>
+                <option value="registered">Registered (No Booking Yet)</option>
+                <option value="pending_payment">Pending Payment</option>
+                <option value="active">Active / Confirmed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <select
+                value={membersSort}
+                onChange={(e) => setMembersSort(e.target.value)}
+                className="px-3 py-2 border border-ivory-300 rounded-lg bg-ivory-50 text-charcoal-900"
+              >
+                <option value="newest">Sort: Newest Registration</option>
+                <option value="oldest">Sort: Oldest Registration</option>
+                <option value="name">Sort: Name A–Z</option>
+              </select>
+            </div>
+
+            {(() => {
+              const q = membersSearch.trim().toLowerCase();
+              let filtered = registeredMembers.filter((m) => {
+                if (membersStatusFilter !== "all" && m.membershipStatus !== membersStatusFilter) return false;
+                if (!q) return true;
+                return (
+                  m.name.toLowerCase().includes(q) ||
+                  m.email.toLowerCase().includes(q) ||
+                  m.phone.toLowerCase().includes(q) ||
+                  m.memberId.toLowerCase().includes(q)
+                );
+              });
+              if (membersSort === "oldest") {
+                filtered = [...filtered].sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime());
+              } else if (membersSort === "name") {
+                filtered = [...filtered].sort((a, b) => a.name.localeCompare(b.name));
+              } else {
+                filtered = [...filtered].sort((a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime());
+              }
+
+              if (filtered.length === 0) {
+                return <p className="text-xs font-mono text-charcoal-500">No members match the current filter.</p>;
+              }
+
+              return (
+                <div className="overflow-x-auto border border-ivory-200 rounded-lg">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-ivory-100 border-b border-ivory-200 font-mono uppercase text-[10px] text-charcoal-700">
+                        <th className="p-3">Member ID</th>
+                        <th className="p-3">Name &amp; Contact</th>
+                        <th className="p-3">Registered</th>
+                        <th className="p-3">Plan / Booking</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3">QR Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ivory-200 font-mono">
+                      {filtered.map((m) => (
+                        <tr key={m.email} className="hover:bg-ivory-50/70">
+                          <td className="p-3 text-[11px] text-charcoal-600">{m.memberId}</td>
+                          <td className="p-3 font-sans">
+                            <div className="font-bold text-charcoal-950">{m.name}</div>
+                            <div className="text-[11px] text-charcoal-600">{m.email}</div>
+                            <div className="text-[11px] text-forest-800">{m.phone || "No mobile"}</div>
+                          </td>
+                          <td className="p-3 text-[11px] text-charcoal-700">
+                            {new Date(m.registeredAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                          </td>
+                          <td className="p-3 text-[11px]">
+                            <div className="font-bold text-charcoal-900">{m.plan}</div>
+                            {m.bookingRef && <div className="text-charcoal-500">{m.bookingRef}</div>}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded border ${
+                                m.membershipStatus === "active"
+                                  ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                  : m.membershipStatus === "pending_payment"
+                                    ? "bg-amber-50 text-amber-800 border-amber-300"
+                                    : m.membershipStatus === "cancelled"
+                                      ? "bg-rose-50 text-rose-800 border-rose-300"
+                                      : "bg-sky-50 text-sky-800 border-sky-300"
+                              }`}
+                            >
+                              {m.membershipStatus.replace("_", " ")}
+                            </span>
+                          </td>
+                          <td className="p-3 text-[11px]">
+                            {m.fitfaatCodeEssl ? (
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold">
+                                {m.fitfaatCodeEssl}
+                              </span>
+                            ) : (
+                              <span className="text-charcoal-500">{m.qrStatus.replace("_", " ")}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+          </div>
+
           <div className="p-6 border border-ivory-300 bg-ivory-50 shadow-editorial space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-ivory-200 gap-4">
               <div>

@@ -61,8 +61,9 @@ export async function POST(req: NextRequest) {
       console.warn("sendVerificationEmail error:", e)
     );
 
+    const resolvedMemberId = user?._id ? String(user._id) : "user_" + Buffer.from(cleanEmail).toString("hex");
     const jwtToken = signJwtToken({
-      userId: user?._id ? user._id.toString() : "user_" + Buffer.from(cleanEmail).toString("hex"),
+      userId: resolvedMemberId,
       email: cleanEmail,
       name: cleanName,
       role: "student",
@@ -70,12 +71,15 @@ export async function POST(req: NextRequest) {
 
     const res = NextResponse.json({
       success: true,
+      memberId: resolvedMemberId,
       message: `Account created successfully! Welcome to Elite Study Zone, ${cleanName}. You are now logged in.`,
       confirmUrl,
       user: {
+        memberId: resolvedMemberId,
         name: cleanName,
         email: cleanEmail,
         phone,
+        createdAt: user?.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
       },
     });
 

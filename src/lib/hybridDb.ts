@@ -26,6 +26,8 @@ fallbackUsers.set("rohan.verma1502@elitestudyzone.in", {
   membershipTier: "monthly",
   fitfaatUserId: "609198",
   fitfaatSyncedAt: new Date("2026-12-09T14:53:00.000Z"),
+  createdAt: new Date("2026-12-09T14:53:00.000Z"),
+  updatedAt: new Date("2026-12-09T14:53:00.000Z"),
 });
 
 fallbackUsers.set("dummy.allday17@elitestudyzone.in", {
@@ -45,6 +47,8 @@ fallbackUsers.set("dummy.allday17@elitestudyzone.in", {
   membershipTier: "monthly",
   fitfaatUserId: "617431",
   fitfaatSyncedAt: new Date("2026-12-17T10:44:00.000Z"),
+  createdAt: new Date("2026-12-17T10:44:00.000Z"),
+  updatedAt: new Date("2026-12-17T10:44:00.000Z"),
 });
 
 fallbackUsers.set("harshakothawade01@gmail.com", {
@@ -64,6 +68,8 @@ fallbackUsers.set("harshakothawade01@gmail.com", {
   membershipTier: "monthly",
   fitfaatUserId: "622933",
   fitfaatSyncedAt: new Date("2026-12-27T06:52:00.000Z"),
+  createdAt: new Date("2026-12-26T17:37:00.000Z"),
+  updatedAt: new Date("2026-12-27T06:52:00.000Z"),
 });
 
 const fallbackPasses: Map<string, Partial<IHourlyMagicPass>> = new Map();
@@ -221,8 +227,11 @@ export async function createUser(userData: {
     }
   }
 
-  // Resilient memory user
+  // Resilient memory user (persisted with unique memberId & timestamp)
+  const now = new Date();
+  const memId = `MEM-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const memoryUser: Partial<IUser> = {
+    _id: memId as any,
     name: userData.name.trim(),
     email: cleanEmail,
     passwordHash: passwordHash || undefined,
@@ -236,9 +245,99 @@ export async function createUser(userData: {
     deskNumber: "",
     lockerNumber: "",
     biometricPin: "",
+    createdAt: now,
+    updatedAt: now,
   };
   fallbackUsers.set(cleanEmail, memoryUser);
   return { user: memoryUser, token: verificationToken };
+}
+
+export interface SafeRegisteredUser {
+  memberId: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  emailVerified: boolean;
+  allottedHours: number;
+  usedHours: number;
+  deskNumber: string;
+  lockerNumber: string;
+  membershipTier: string;
+  hasPaidRegistrationFee: boolean;
+  fitfaatUserId: string;
+  createdAt: string;
+}
+
+/**
+ * Returns ALL registered members from MongoDB + fallbackUsers, deduplicated by email,
+ * excluding sensitive fields (passwordHash, verificationToken), sorted newest first.
+ */
+export async function getAllRegisteredUsers(): Promise<{ users: SafeRegisteredUser[]; mongoConnected: boolean }> {
+  const byEmail = new Map<string, SafeRegisteredUser>();
+  let mongoConnected = false;
+
+  // 1. Seed map from fallbackUsers first
+  for (const [emailKey, u] of fallbackUsers.entries()) {
+    const cleanEmail = (u.email || emailKey || "").trim().toLowerCase();
+    if (!cleanEmail) continue;
+    const rawId = u._id ? String(u._id) : `MEM-${Buffer.from(cleanEmail).toString("hex").slice(0, 10).toUpperCase()}`;
+    byEmail.set(cleanEmail, {
+      memberId: rawId,
+      name: u.name || cleanEmail.split("@")[0],
+      email: cleanEmail,
+      phone: u.phone || "",
+      role: u.role || "student",
+      emailVerified: Boolean(u.emailVerified ?? true),
+      allottedHours: Number(u.allottedHours || 0),
+      usedHours: Number(u.usedHours || 0),
+      deskNumber: u.deskNumber || "",
+      lockerNumber: u.lockerNumber || "",
+      membershipTier: String(u.membershipTier || "none"),
+      hasPaidRegistrationFee: Boolean(u.hasPaidRegistrationFee),
+      fitfaatUserId: u.fitfaatUserId || "",
+      createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : new Date(0).toISOString(),
+    });
+  }
+
+  // 2. Overlay authoritative MongoDB records when connected
+  if (await isMongoAvailable()) {
+    try {
+      mongoConnected = true;
+      const docs = await User.find({})
+        .select("-passwordHash -verificationToken")
+        .sort({ createdAt: -1 })
+        .lean();
+      for (const d of docs as any[]) {
+        const cleanEmail = String(d.email || "").trim().toLowerCase();
+        if (!cleanEmail) continue;
+        byEmail.set(cleanEmail, {
+          memberId: String(d._id),
+          name: d.name || cleanEmail.split("@")[0],
+          email: cleanEmail,
+          phone: d.phone || "",
+          role: d.role || "student",
+          emailVerified: Boolean(d.emailVerified ?? true),
+          allottedHours: Number(d.allottedHours || 0),
+          usedHours: Number(d.usedHours || 0),
+          deskNumber: d.deskNumber || "",
+          lockerNumber: d.lockerNumber || "",
+          membershipTier: String(d.membershipTier || "none"),
+          hasPaidRegistrationFee: Boolean(d.hasPaidRegistrationFee),
+          fitfaatUserId: d.fitfaatUserId || "",
+          createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date(0).toISOString(),
+        });
+      }
+    } catch (err) {
+      console.warn("[getAllRegisteredUsers] MongoDB query warning:", err);
+    }
+  }
+
+  const users = Array.from(byEmail.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
+  return { users, mongoConnected };
 }
 
 /**
