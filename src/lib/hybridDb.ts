@@ -72,6 +72,48 @@ fallbackUsers.set("harshakothawade01@gmail.com", {
   updatedAt: new Date("2026-12-27T06:52:00.000Z"),
 });
 
+fallbackUsers.set("harsha.allaccess@elitestudyzone.in", {
+  name: "Harsha Kothawade All Access",
+  email: "harsha.allaccess@elitestudyzone.in",
+  passwordHash: bcrypt.hashSync("Study@123", 10),
+  phone: "8850189341",
+  role: "student",
+  emailVerified: true,
+  authProvider: "email",
+  allottedHours: 15,
+  usedHours: 0,
+  deskNumber: "seat-11",
+  lockerNumber: "",
+  biometricPin: "664606",
+  hasPaidRegistrationFee: true,
+  membershipTier: "monthly",
+  fitfaatUserId: "623626",
+  fitfaatSyncedAt: new Date("2026-12-28T15:21:00.000Z"),
+  createdAt: new Date("2026-12-28T15:21:00.000Z"),
+  updatedAt: new Date("2026-12-28T15:21:00.000Z"),
+});
+
+fallbackUsers.set("shruti.allaccess@elitestudyzone.in", {
+  name: "Shruti All Access",
+  email: "shruti.allaccess@elitestudyzone.in",
+  passwordHash: bcrypt.hashSync("Study@123", 10),
+  phone: "9876542812",
+  role: "student",
+  emailVerified: true,
+  authProvider: "email",
+  allottedHours: 15,
+  usedHours: 0,
+  deskNumber: "seat-12",
+  lockerNumber: "",
+  biometricPin: "664613",
+  hasPaidRegistrationFee: true,
+  membershipTier: "monthly",
+  fitfaatUserId: "623635",
+  fitfaatSyncedAt: new Date("2026-12-28T15:26:00.000Z"),
+  createdAt: new Date("2026-12-28T15:26:00.000Z"),
+  updatedAt: new Date("2026-12-28T15:26:00.000Z"),
+});
+
 const fallbackPasses: Map<string, Partial<IHourlyMagicPass>> = new Map();
 
 export async function deleteUsersByPatterns(patterns: string[]) {
