@@ -6,6 +6,7 @@ import {
 } from "@/lib/pricingMatrix";
 import { isMongoAvailable } from "@/lib/hybridDb";
 import { AdminSettings } from "@/models/AdminSettings";
+import { loadDiskState, saveDiskSection } from "@/lib/diskStore";
 
 export interface ActivePricingConfig {
   pricingMatrix: PlanPricingRow[];
@@ -68,14 +69,22 @@ export function sanitizeLockerRates(raw: unknown): Record<PlanTenure, number> {
 }
 
 function getMemoryPricingConfig(): ActivePricingConfig {
+  const disk = loadDiskState().pricing;
   if (!global.eszPricingMatrix) {
-    global.eszPricingMatrix = cloneMatrix(DEFAULT_PRICING_MATRIX);
+    global.eszPricingMatrix = disk?.pricingMatrix
+      ? sanitizePricingMatrix(disk.pricingMatrix)
+      : cloneMatrix(DEFAULT_PRICING_MATRIX);
   }
   if (!global.eszLockerRates) {
-    global.eszLockerRates = { ...LOCKER_RATES };
+    global.eszLockerRates = disk?.lockerRates
+      ? sanitizeLockerRates(disk.lockerRates)
+      : { ...LOCKER_RATES };
   }
   if (typeof global.eszOneTimeRegFee !== "number") {
-    global.eszOneTimeRegFee = 200;
+    global.eszOneTimeRegFee =
+      typeof disk?.oneTimeRegistrationFee === "number"
+        ? toValidAmount(disk.oneTimeRegistrationFee, 200)
+        : 200;
   }
   return {
     pricingMatrix: cloneMatrix(global.eszPricingMatrix),
@@ -144,6 +153,11 @@ export async function setActivePricingConfig(
   global.eszPricingMatrix = cloneMatrix(next.pricingMatrix);
   global.eszLockerRates = { ...next.lockerRates };
   global.eszOneTimeRegFee = next.oneTimeRegistrationFee;
+  saveDiskSection("pricing", {
+    pricingMatrix: next.pricingMatrix,
+    lockerRates: next.lockerRates,
+    oneTimeRegistrationFee: next.oneTimeRegistrationFee,
+  });
 
   try {
     if (await isMongoAvailable()) {

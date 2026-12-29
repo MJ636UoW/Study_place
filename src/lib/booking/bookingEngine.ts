@@ -18,6 +18,7 @@
 
 import { doIntervalsOverlap } from "../dateUtils";
 import { generateCustomerQrToken } from "../qr/qrToken";
+import { loadDiskState, saveDiskSection } from "../diskStore";
 import {
   type Seat,
   type SeatAvailability,
@@ -337,6 +338,24 @@ const memoryRequests: EngineRequest[] = [
     }),
   } as any,
 ];
+
+function persistRequestsToDisk() {
+  saveDiskSection("requests", memoryRequests);
+}
+
+// Hydrate any runtime bookings persisted on disk across server restarts
+try {
+  const diskReqs = loadDiskState().requests;
+  if (Array.isArray(diskReqs)) {
+    for (const r of diskReqs) {
+      const id = r?.id || r?.requestNumber;
+      if (!id) continue;
+      if (!memoryRequests.some((x) => x.id === id || x.requestNumber === id)) {
+        memoryRequests.push(r);
+      }
+    }
+  }
+} catch {}
 const memoryMaintenance: EngineMaintenanceBlock[] = [];
 const memoryRefunds: EngineRefund[] = [];
 
@@ -737,6 +756,7 @@ export class BookingEngine {
     } else {
       memoryRequests.unshift(reqRecord);
     }
+    persistRequestsToDisk();
     return reqRecord;
   }
 
@@ -777,6 +797,7 @@ export class BookingEngine {
       if (meta.fitfaatQrUrl) alloc.fitfaatQrUrl = meta.fitfaatQrUrl;
       if (meta.fitfaatCodeEssl) alloc.fitfaatCodeEssl = meta.fitfaatCodeEssl;
     }
+    persistRequestsToDisk();
   }
 
   /**

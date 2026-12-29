@@ -11,6 +11,7 @@ import { AdminService } from "@/lib/admin/adminService";
 import { formatHour12Short, validateSplitSessions } from "./splitSessions";
 import { getLiveSeatsAvailability } from "./seatAvailabilityServer";
 import { normalizeSeatId } from "@/lib/dateUtils";
+import { loadDiskState, saveDiskSection } from "@/lib/diskStore";
 
 export interface ChangeRequestRecord {
   requestId: string;
@@ -37,7 +38,8 @@ declare global {
 
 function getMemStore(): ChangeRequestRecord[] {
   if (!global.eszChangeRequests) {
-    global.eszChangeRequests = [];
+    const disk = loadDiskState().changeRequests;
+    global.eszChangeRequests = Array.isArray(disk) ? disk : [];
   }
   return global.eszChangeRequests;
 }
@@ -234,6 +236,7 @@ export async function createChangeRequest(input: {
   };
 
   getMemStore().unshift(record);
+  saveDiskSection("changeRequests", getMemStore());
 
   if (await isMongoAvailable()) {
     try {
@@ -350,6 +353,7 @@ export async function decideChangeRequest(input: {
   const idx = memStore.findIndex((x) => x.requestId === req.requestId);
   if (idx >= 0) memStore[idx] = req;
   else memStore.unshift(req);
+  saveDiskSection("changeRequests", memStore);
 
   if (await isMongoAvailable()) {
     try {

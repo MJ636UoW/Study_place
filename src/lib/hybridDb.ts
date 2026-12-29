@@ -2,11 +2,24 @@ import { connectToDatabase } from "./mongodb";
 import { User, IUser } from "@/models/User";
 import { HourlyMagicPass, IHourlyMagicPass } from "@/models/HourlyMagicPass";
 import { hashPassword, comparePassword } from "./auth";
+import { loadDiskState, saveDiskSection } from "./diskStore";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
 // Fallback in-memory store if MongoDB Atlas IP whitelist is still being configured
 const fallbackUsers: Map<string, Partial<IUser>> = new Map();
+
+function persistFallbackUsers() {
+  saveDiskSection(
+    "users",
+    Array.from(fallbackUsers.values()).map((u) => ({
+      ...u,
+      createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : undefined,
+      updatedAt: u.updatedAt ? new Date(u.updatedAt).toISOString() : undefined,
+      fitfaatSyncedAt: u.fitfaatSyncedAt ? new Date(u.fitfaatSyncedAt).toISOString() : undefined,
+    }))
+  );
+}
 
 // Seed verified FitFaat-synced Monthly 15h (Rs 1) member so portal login works across cold boots even when MongoDB is offline
 fallbackUsers.set("rohan.verma1502@elitestudyzone.in", {
@@ -114,6 +127,24 @@ fallbackUsers.set("shruti.allaccess@elitestudyzone.in", {
   updatedAt: new Date("2026-12-28T15:26:00.000Z"),
 });
 
+// Hydrate any runtime-registered users persisted on disk across server restarts
+try {
+  const diskUsers = loadDiskState().users;
+  if (Array.isArray(diskUsers)) {
+    for (const u of diskUsers) {
+      const em = String(u?.email || "").trim().toLowerCase();
+      if (!em || fallbackUsers.has(em)) continue;
+      fallbackUsers.set(em, {
+        ...u,
+        email: em,
+        createdAt: u.createdAt ? new Date(u.createdAt) : new Date(),
+        updatedAt: u.updatedAt ? new Date(u.updatedAt) : new Date(),
+        fitfaatSyncedAt: u.fitfaatSyncedAt ? new Date(u.fitfaatSyncedAt) : undefined,
+      });
+    }
+  }
+} catch {}
+
 const fallbackPasses: Map<string, Partial<IHourlyMagicPass>> = new Map();
 
 export async function deleteUsersByPatterns(patterns: string[]) {
@@ -125,6 +156,7 @@ export async function deleteUsersByPatterns(patterns: string[]) {
       fallbackUsers.delete(email);
     }
   }
+  persistFallbackUsers();
 
   // 2. Clear matching users from MongoDB Atlas
   const mongoOk = await isMongoAvailable();
@@ -291,6 +323,7 @@ export async function createUser(userData: {
     updatedAt: now,
   };
   fallbackUsers.set(cleanEmail, memoryUser);
+  persistFallbackUsers();
   return { user: memoryUser, token: verificationToken };
 }
 
@@ -460,6 +493,7 @@ export async function upsertUserAccount(data: {
     fitfaatUserId: data.fitfaatUserId ?? existingMem.fitfaatUserId,
     fitfaatSyncedAt: data.fitfaatUserId ? now : existingMem.fitfaatSyncedAt,
   });
+  persistFallbackUsers();
 
   return { mongoUserId, persistedMongo };
 }
