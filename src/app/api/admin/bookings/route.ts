@@ -4,6 +4,8 @@ import { BookingEngine } from "@/lib/booking/bookingEngine";
 import { isMongoAvailable, upsertUserAccount } from "@/lib/hybridDb";
 import { generateCustomerQrToken } from "@/lib/qr/qrToken";
 import { Booking } from "@/models/Booking";
+import { sendBookingConfirmationEmail } from "@/lib/mailer";
+import { sendWhatsAppBookingPass } from "@/lib/whatsapp";
 
 function isAuthorizedAdmin(request: NextRequest): boolean {
   if (AdminService.verifyAdminAuth(request.headers)) return true;
@@ -301,8 +303,17 @@ export async function POST(request: NextRequest) {
         if (doc) {
           target = {
             requestNumber: doc.bookingRef,
+            userName: doc.userName,
             userEmail: doc.userEmail,
+            userPhone: doc.userPhone || "",
             seatId: doc.seatId,
+            seatLabel: doc.seatLabel || doc.seatId,
+            planId: doc.tierName,
+            hours: doc.hours,
+            startHour: doc.startHour,
+            dailySlot: doc.dailySlot,
+            splitSessions: doc.splitSessions,
+            totalPricePaise: doc.amountPaise,
             startDate: new Date(doc.startDate).toISOString().slice(0, 10),
             endDate: new Date(doc.endDate).toISOString().slice(0, 10),
             status: doc.status === "confirmed" ? "approved" : doc.status,
@@ -334,18 +345,72 @@ export async function POST(request: NextRequest) {
       if (await isMongoAvailable()) {
         await Booking.findOneAndUpdate({ bookingRef }, { $set: { qrPassToken } });
       }
+      const startDateStr = String(target.startDate || "").slice(0, 10);
+      const endDateStr = String(target.endDate || target.startDate || "").slice(0, 10);
+      const amountRupees = ((Number(target.totalPricePaise || 0)) / 100).toFixed(2);
+      const userEmail = String(target.userEmail || target.userId || "").trim();
+      const userPhone = String(target.userPhone || "").trim();
+      const userName = String(target.userName || "Scholar").trim();
+
+      let emailSent = false;
+      if (userEmail.includes("@")) {
+        const emRes = await sendBookingConfirmationEmail({
+          to: userEmail,
+          name: userName,
+          bookingRef,
+          seatLabel: target.seatLabel || target.seatId || "Dedicated Workstation",
+          roomName: "Main Study Sanctuary",
+          timeSlotOrDuration: target.planId || "Workstation Session",
+          startDate: startDateStr,
+          endDate: endDateStr,
+          hours: target.hours,
+          startHour: target.startHour !== undefined ? Number(target.startHour) : undefined,
+          dailySlot: target.dailySlot || "",
+          splitSessions: Array.isArray(target.splitSessions) ? target.splitSessions : undefined,
+          qrGeneratedAt: new Date(),
+          amountRupees,
+          doorPin: target.doorPin || "",
+          qrPassToken,
+          qrImageUrlOverride: target.fitfaatQrUrl || undefined,
+        }).catch(() => ({ success: false }));
+        emailSent = Boolean(emRes?.success);
+      }
+
+      let whatsappSent = false;
+      if (userPhone) {
+        const waRes = await sendWhatsAppBookingPass({
+          phone: userPhone,
+          name: userName,
+          passCode: target.doorPin || target.fitfaatCodeEssl || bookingRef,
+          qrPassToken,
+          qrImageUrlOverride: target.fitfaatQrUrl || undefined,
+          seatOrPass: target.seatLabel || target.seatId || "Dedicated Workstation",
+          slotOrDates: `${startDateStr} to ${endDateStr}`,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          hours: target.hours,
+          startHour: target.startHour !== undefined ? Number(target.startHour) : undefined,
+          dailySlot: target.dailySlot || "",
+          qrGeneratedAt: new Date(),
+          amountRupees,
+        }).catch(() => ({ success: false }));
+        whatsappSent = Boolean(waRes?.success);
+      }
+
       AdminService.logAuditEvent({
         actorId: staffId,
         staffName: staffId,
         action: "QR_REISSUED",
         resourceType: "seat_allocation",
         resourceId: bookingRef,
-        details: { bookingRef, qrPassToken },
+        details: { bookingRef, qrPassToken, emailSent, whatsappSent },
       });
       return NextResponse.json({
         success: true,
         bookingRef,
         qrPassToken,
+        emailSent,
+        whatsappSent,
         fitfaatCodeEssl: target.fitfaatCodeEssl || "",
         fitfaatQrUrl: target.fitfaatQrUrl || "",
       });

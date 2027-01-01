@@ -1729,7 +1729,11 @@ export default function AdminPage() {
                                 body: JSON.stringify({ action: "reissue-qr", bookingRef: b.bookingRef }),
                               });
                               const j = await r.json().catch(() => null);
-                              showToast(r.ok ? `QR reissued for ${b.bookingRef}` : j?.error || "Reissue failed");
+                              showToast(
+                                r.ok
+                                  ? `QR reissued for ${b.bookingRef}${j?.emailSent ? " • Email sent" : ""}${j?.whatsappSent ? " • WhatsApp sent" : ""}`
+                                  : j?.error || "Reissue failed"
+                              );
                               fetchServerRequests();
                             }}
                             className="px-2 py-1 text-[10px] font-mono uppercase font-bold bg-white border border-forest-700 text-forest-800 rounded hover:bg-forest-50"

@@ -29,19 +29,46 @@ export async function POST(req: NextRequest) {
       result = await findPassOrUserByCode(cleanCode);
     }
 
+    // Also accept FitFaat numeric-then-alpha QR codes (e.g. 664613Lib, QR_664613Lib_v2.png, GU664613)
+    const strippedMatch = cleanCode.match(/^(?:QR_)?(?:GU)?(\d+)(?:LIB)?(?:_V\d+)?(?:\.PNG)?$/i);
+    const strippedNumeric = strippedMatch ? strippedMatch[1] : "";
+    if (!result && strippedNumeric && strippedNumeric !== cleanCode) {
+      result = await findPassOrUserByCode(strippedNumeric);
+    }
+
     if (!result) {
       try {
         const { BookingEngine } = await import("@/lib/booking/bookingEngine");
-        const alloc = BookingEngine.getAllAllocations().find(
-          (a) => a.passCode?.toUpperCase() === cleanCode || a.passCode?.replace(/^PASS-/, "").toUpperCase() === cleanCode
-        );
-        if (alloc) {
+        const variants = strippedNumeric
+          ? [cleanCode, strippedNumeric, `${strippedNumeric}LIB`, `GU${strippedNumeric}`]
+          : [cleanCode];
+
+        const reqMatch = BookingEngine.getAllRequests().find((r: any) => {
+          if (r.status !== "approved" && r.status !== "confirmed") return false;
+          const essl = String(r.fitfaatCodeEssl || "").trim().toUpperCase();
+          const pin = String(r.doorPin || "").trim().toUpperCase();
+          return variants.includes(essl) || variants.includes(pin);
+        }) as any;
+
+        if (reqMatch) {
           result = {
-            name: alloc.userId,
-            email: `${alloc.userId}@elitestudyzone.in`,
-            pin: alloc.passCode,
-            deskNumber: alloc.seatId,
+            name: reqMatch.userName || "Scholar",
+            email: reqMatch.userEmail || reqMatch.userId,
+            pin: reqMatch.doorPin || reqMatch.fitfaatCodeEssl || cleanCode,
+            deskNumber: reqMatch.seatLabel || reqMatch.seatId,
           };
+        } else {
+          const alloc = BookingEngine.getAllAllocations().find(
+            (a) => a.passCode?.toUpperCase() === cleanCode || a.passCode?.replace(/^PASS-/, "").toUpperCase() === cleanCode
+          );
+          if (alloc) {
+            result = {
+              name: alloc.userId,
+              email: `${alloc.userId}@elitestudyzone.in`,
+              pin: alloc.passCode,
+              deskNumber: alloc.seatId,
+            };
+          }
         }
       } catch (_) {}
     }
