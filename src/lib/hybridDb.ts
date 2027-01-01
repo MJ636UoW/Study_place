@@ -127,9 +127,9 @@ fallbackUsers.set("shruti.allaccess@elitestudyzone.in", {
   updatedAt: new Date("2026-12-28T15:26:00.000Z"),
 });
 
-fallbackUsers.set("shruti.ullal7021@elitestudyzone.in", {
+fallbackUsers.set("ullalshruti@gmail.com", {
   name: "Shruti Purushottam Ullal",
-  email: "shruti.ullal7021@elitestudyzone.in",
+  email: "ullalshruti@gmail.com",
   passwordHash: bcrypt.hashSync("Study@123", 10),
   phone: "7021682238",
   role: "student",
@@ -145,7 +145,7 @@ fallbackUsers.set("shruti.ullal7021@elitestudyzone.in", {
   fitfaatUserId: "626011",
   fitfaatSyncedAt: new Date("2027-01-01T14:35:00.000Z"),
   createdAt: new Date("2027-01-01T14:35:00.000Z"),
-  updatedAt: new Date("2027-01-01T14:35:00.000Z"),
+  updatedAt: new Date("2027-01-01T15:48:00.000Z"),
 });
 
 // Hydrate any runtime-registered users persisted on disk across server restarts

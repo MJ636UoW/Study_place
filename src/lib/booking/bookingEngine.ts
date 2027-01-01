@@ -340,7 +340,7 @@ const memoryRequests: EngineRequest[] = [
   {
     id: "ESZ-2027-0101-7021",
     requestNumber: "ESZ-2027-0101-7021",
-    userId: "shruti.ullal7021@elitestudyzone.in",
+    userId: "ullalshruti@gmail.com",
     seatId: "seat-09",
     planId: "MONTH Plan (Deep Focus - 3 hrs)",
     hours: 3,
@@ -361,7 +361,7 @@ const memoryRequests: EngineRequest[] = [
     utrNumber: "365701886138",
     userPhone: "7021682238",
     userName: "Shruti Purushottam Ullal",
-    userEmail: "shruti.ullal7021@elitestudyzone.in",
+    userEmail: "ullalshruti@gmail.com",
     seatLabel: "Workstation 9 (Seat no 9)",
     doorPin: "626011",
     fitfaatUserId: "626011",
@@ -369,7 +369,7 @@ const memoryRequests: EngineRequest[] = [
     fitfaatQrUrl: "",
     qrPassToken: generateCustomerQrToken({
       bookingRef: "ESZ-2027-0101-7021",
-      userEmail: "shruti.ullal7021@elitestudyzone.in",
+      userEmail: "ullalshruti@gmail.com",
       seatId: "seat-09",
       startDate: "2027-01-01",
       endDate: "2027-01-31",
