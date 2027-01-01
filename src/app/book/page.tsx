@@ -1716,14 +1716,14 @@ function BookContent() {
               body: JSON.stringify(newBooking),
             }).catch(() => null);
 
-            if (saveRes && !saveRes.ok) {
-              const errData = await saveRes.json().catch(() => ({}));
+            if (!saveRes || !saveRes.ok) {
+              const errData = saveRes ? await saveRes.json().catch(() => ({})) : {};
               setError(
                 errData.message ||
                   errData.error ||
-                  "Unable to finalize your booking on the server. Please verify your details and try again."
+                  "Unable to reach the server to save your booking. Please check your internet connection and submit again — your booking is NOT confirmed yet."
               );
-              if (saveRes.status === 409) {
+              if (saveRes?.status === 409) {
                 setSelectedSeat(null);
               }
               return;
