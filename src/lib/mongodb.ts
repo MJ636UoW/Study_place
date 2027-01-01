@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 const MONGODB_URI =
   process.env.MONGODB_URI ||
-  "mongodb+srv://mandarj2412_db_user:UlTtqqKyTddrQlF@clusterstudy.vel1a0v.mongodb.net/study_place?retryWrites=true&w=majority&appName=Clusterstudy";
+  "mongodb+srv://mandarj2412_db_user:U0rg4KJdSOHYAMNv@clusterstudy.vel1a0v.mongodb.net/study_place?retryWrites=true&w=majority&appName=Clusterstudy";
 
 if (!MONGODB_URI) {
   throw new Error("Please define the MONGODB_URI environment variable");
