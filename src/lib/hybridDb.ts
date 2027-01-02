@@ -106,11 +106,11 @@ fallbackUsers.set("harsha.allaccess@elitestudyzone.in", {
   updatedAt: new Date("2026-12-28T15:21:00.000Z"),
 });
 
-fallbackUsers.set("shruti.allaccess@elitestudyzone.in", {
-  name: "Shruti All Access",
-  email: "shruti.allaccess@elitestudyzone.in",
+fallbackUsers.set("jhashruti297@gmail.com", {
+  name: "Shruti Jha",
+  email: "jhashruti297@gmail.com",
   passwordHash: bcrypt.hashSync("Study@123", 10),
-  phone: "9876542812",
+  phone: "9137019857",
   role: "student",
   emailVerified: true,
   authProvider: "email",
@@ -124,7 +124,7 @@ fallbackUsers.set("shruti.allaccess@elitestudyzone.in", {
   fitfaatUserId: "623635",
   fitfaatSyncedAt: new Date("2026-12-28T15:26:00.000Z"),
   createdAt: new Date("2026-12-28T15:26:00.000Z"),
-  updatedAt: new Date("2026-12-28T15:26:00.000Z"),
+  updatedAt: new Date("2027-01-02T07:15:00.000Z"),
 });
 
 fallbackUsers.set("ullalshruti@gmail.com", {
